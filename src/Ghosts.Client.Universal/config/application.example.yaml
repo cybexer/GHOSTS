@@ -60,7 +60,7 @@ Email:
   SetForcedSendReceive: true
   SaveToOutbox: false
   EmailDomainSearchString: >
-    Get-ADUser -filter * -searchbase "CN=USERS,DC=JRSS,DC=GOV"
+    Get-ADUser -filter * -searchbase "CN=Users,DC=example,DC=com"
     -properties UserPrincipalName | select -expand UserPrincipalName
 Listener:
   Port: -1
