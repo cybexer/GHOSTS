@@ -41,29 +41,17 @@ public static class RandomFilename
             {
                 _filenames = new List<string> {
                     "report",
-                    "receipts",
-                    "Results",
-                    "Final $x$",
                     "draft",
-                    "netcom",
-                    "army",
-                    "FY18-report",
-                    "intel-$x$",
-                    "Beluka",
-                    "report-intel",
-                    "Jalton-AR",
-                    "inter_office_report",
+                    "notes",
+                    "meeting_notes_$x$",
+                    "agenda",
+                    "budget",
+                    "project_plan",
+                    "summary",
+                    "final $x$",
                     "working_draft",
-                    "report for tom",
-                    "cpt wilson report",
-                    "sgt farr sitrep",
-                    "file_name",
-                    "must_do_list",
-                    "dont_forget_to_do_ths_$x$",
-                    "RiskManagement",
-                    "RPODirectory",
-                    "Agenda",
-                    "OfficeProcedures_$x$"
+                    "todo_list",
+                    "schedule"
                 };
             }
         }
