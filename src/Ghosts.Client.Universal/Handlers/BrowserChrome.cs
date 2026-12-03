@@ -9,6 +9,7 @@ using Ghosts.Client.Universal.TimelineManager;
 using Ghosts.Domain;
 using Ghosts.Domain.Code;
 using Ghosts.Domain.Code.Helpers;
+using Ghosts.Domain.Messages.MesssagesForServer;
 using Newtonsoft.Json.Linq;
 using OpenQA.Selenium;
 using OpenQA.Selenium.Chrome;
@@ -23,10 +24,13 @@ namespace Ghosts.Client.Universal.Handlers;
         protected override Task RunOnce()
         {
             BrowserType = HandlerType.BrowserChrome;
+            var started = false;
+            var failed = false;
             try
             {
                 using (Driver = GetDriver(this.Handler, out var processId))
                 {
+                    started = true;
                     base.Driver = Driver;
                     ProcessId = processId;
 
@@ -74,6 +78,8 @@ namespace Ghosts.Client.Universal.Handlers;
             }
             catch (Exception e)
             {
+                failed = true;
+                if (!started) ReportError(BrowserType.ToString(), ErrorClassifier.FromException(e, ErrorCode.HandlerCrashed), $"Chrome could not start: {e.Message}");
                 _log.Error(e);
             }
             finally
@@ -104,6 +110,8 @@ namespace Ghosts.Client.Universal.Handlers;
                 }
                 
             }
+
+            if (failed && Token.WaitHandle.WaitOne(FailureDelay)) Token.ThrowIfCancellationRequested();
 
             return Task.CompletedTask;
         }
@@ -238,12 +246,13 @@ namespace Ghosts.Client.Universal.Handlers;
                 options.AddArguments($"--load-extension={Program.Configuration.ChromeExtensions}");
             }
             ChromeDriver driver;
+            ChromeDriverService service = null;
             try
             {
                 // Prefer a driver next to ghosts; otherwise Selenium Manager finds one (PATH, cache, or download)
                 var driverDir = AppDomain.CurrentDomain.BaseDirectory;
                 var driverFile = OperatingSystem.IsWindows() ? "chromedriver.exe" : "chromedriver";
-                var service = File.Exists(Path.Combine(driverDir, driverFile))
+                service = File.Exists(Path.Combine(driverDir, driverFile))
                     ? ChromeDriverService.CreateDefaultService(driverDir)
                     : ChromeDriverService.CreateDefaultService();
                 service.HideCommandPromptWindow = true;
@@ -254,6 +263,7 @@ namespace Ghosts.Client.Universal.Handlers;
             {
                 _log.Trace(
                 "Chrome Driver could not be instantiated. Does the proper driver exist? Are you running as a user and not root? Sometimes running the driver directly will uncover the underlaying issue.");
+                service?.Dispose(); // stops the driver process; otherwise one is left behind per failed start
                 throw;
             }
             driver.Manage().Timeouts().ImplicitWait = TimeSpan.FromSeconds(10);
