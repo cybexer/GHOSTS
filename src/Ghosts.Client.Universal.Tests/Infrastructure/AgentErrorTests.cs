@@ -88,4 +88,11 @@ public class AgentErrorTests
         // usersim-agent reconnects to the agent's own session on every start, under a new rdp-tcp#N name
         Assert.Null(SessionWatch.Check(Header + ">administrator         rdp-tcp#2           2  Active      .   12/1/2026 11:02 AM\r\n"));
     }
+
+    [Fact]
+    public void OfficeNotInstalled_IsDependencyMissing()
+    {
+        var e = Assert.Throws<DllNotFoundException>(() => OfficeHelpers.Start("Ghosts.NotInstalled.Application", "NONE", out _));
+        Assert.Equal(ErrorCode.DependencyMissing, ErrorClassifier.FromException(e, ErrorCode.HandlerCrashed));
+    }
 }
