@@ -18,6 +18,7 @@ public static class ErrorClassifier
     public static ErrorCode FromException(Exception e, ErrorCode fallback = ErrorCode.Unknown) => e switch
     {
         SshAuthenticationException => ErrorCode.WrongPassword,
+        MailKit.Security.AuthenticationException => ErrorCode.WrongPassword,
         WebException { Response: FtpWebResponse { StatusCode: FtpStatusCode.NotLoggedIn } } => ErrorCode.WrongPassword,
         FileNotFoundException or DirectoryNotFoundException => ErrorCode.FileMissing,
         SocketException or SshConnectionException => ErrorCode.ConnectionFailed,

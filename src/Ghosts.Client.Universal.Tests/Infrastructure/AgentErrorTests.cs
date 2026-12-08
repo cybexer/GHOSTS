@@ -41,6 +41,7 @@ public class AgentErrorTests
     public void FromException_MapsKnownExceptions()
     {
         Assert.Equal(ErrorCode.WrongPassword, ErrorClassifier.FromException(new SshAuthenticationException("Permission denied (password).")));
+        Assert.Equal(ErrorCode.WrongPassword, ErrorClassifier.FromException(new MailKit.Security.AuthenticationException()));
         Assert.Equal(ErrorCode.FileMissing, ErrorClassifier.FromException(new DirectoryNotFoundException()));
         Assert.Equal(ErrorCode.ConnectionFailed, ErrorClassifier.FromException(new SocketException()));
         Assert.Equal(ErrorCode.DependencyMissing, ErrorClassifier.FromException(new Win32Exception(2)));
