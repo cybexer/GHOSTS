@@ -14,10 +14,10 @@
     <OutputType>Exe</OutputType>
     <RootNamespace>Ghosts.Client.Universal</RootNamespace>
 
-    <Version>9.3.9</Version>
-    <AssemblyVersion>9.3.9</AssemblyVersion>
-    <ReleaseVersion>9.3.9</ReleaseVersion>
-    <FileVersion>9.3.9</FileVersion>
+    <Version>9.4.0</Version>
+    <AssemblyVersion>9.4.0</AssemblyVersion>
+    <ReleaseVersion>9.4.0</ReleaseVersion>
+    <FileVersion>9.4.0</FileVersion>
 
     <SynchReleaseVersion>false</SynchReleaseVersion>
 
