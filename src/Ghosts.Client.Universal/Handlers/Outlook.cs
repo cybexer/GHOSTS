@@ -156,15 +156,14 @@ public class Outlook(Timeline timeline, TimelineHandler handler, CancellationTok
         var inbox = imap.Inbox;
         await inbox.OpenAsync(FolderAccess.ReadWrite, Token);
 
-        var uids = await inbox.SearchAsync(SearchQuery.NotSeen, Token);
-        if (!uids.Any())
+        var (subject, from) = MatchFilter(timelineEvent.Command, timelineEvent.CommandArgs);
+        if (await PickUid(inbox, subject, from, Token) is not { } uid)
         {
             _log.Trace("Outlook REPLY: no unread messages found");
             await imap.DisconnectAsync(true, Token);
             return;
         }
 
-        var uid = uids.First();
         var original = await inbox.GetMessageAsync(uid, Token);
 
         // Compose reply
@@ -229,15 +228,14 @@ public class Outlook(Timeline timeline, TimelineHandler handler, CancellationTok
         var inbox = imap.Inbox;
         await inbox.OpenAsync(FolderAccess.ReadWrite, Token);
 
-        var uids = await inbox.SearchAsync(SearchQuery.NotSeen, Token);
-        if (!uids.Any())
+        var (subject, from) = MatchFilter(timelineEvent.Command, timelineEvent.CommandArgs);
+        if (await PickUid(inbox, subject, from, Token) is not { } uid)
         {
             _log.Trace("Outlook READ: no unread messages found");
             await imap.DisconnectAsync(true, Token);
             return;
         }
 
-        var uid = uids.First();
         var message = await inbox.GetMessageAsync(uid, Token);
 
         // Mark as read
@@ -276,13 +274,7 @@ public class Outlook(Timeline timeline, TimelineHandler handler, CancellationTok
         var attachment = PickAttachment(message, Arg(2));
 
         var path = SavePath(Arg(3), attachment.ContentDisposition?.FileName ?? attachment.ContentType.Name);
-        await using (var file = new FileStream(path, FileMode.CreateNew))
-        {
-            if (attachment is MessagePart attached)
-                await attached.Message.WriteToAsync(file, Token);
-            else
-                await ((MimePart)attachment).Content.DecodeToAsync(file, Token);
-        }
+        await SaveAttachment(attachment, path, Token);
 
         await inbox.AddFlagsAsync(uid, MessageFlags.Seen, true, Token);
         await imap.DisconnectAsync(true, Token);
@@ -296,6 +288,30 @@ public class Outlook(Timeline timeline, TimelineHandler handler, CancellationTok
             Trackable = timelineEvent.TrackableId,
             StartedUtc = started
         });
+    }
+
+    /// <summary>
+    /// The email to read or reply to: the oldest unread one (null when none is unread) without a subject, otherwise the
+    /// newest one, read or unread, whose subject (and sender, if given) contains the text.
+    /// </summary>
+    internal static async Task<UniqueId?> PickUid(IMailFolder inbox, string subject, string from, CancellationToken token)
+    {
+        if (string.IsNullOrEmpty(subject))
+        {
+            var uids = await inbox.SearchAsync(SearchQuery.NotSeen, token);
+            return uids.Count > 0 ? uids[0] : null;
+        }
+
+        var summaries = await inbox.FetchAsync(0, -1, MessageSummaryItems.UniqueId | MessageSummaryItems.Envelope, token);
+        return NewestMatch(summaries, subject, from).UniqueId;
+    }
+
+    /// <summary>The subject and sender to match: read's args 0 and 1, reply's args 8 and 9 (after its send args).</summary>
+    internal static (string Subject, string From) MatchFilter(string command, System.Collections.Generic.List<object> commandArgs)
+    {
+        var first = string.Equals(command, "reply", StringComparison.OrdinalIgnoreCase) ? 8 : 0;
+        string Arg(int i) => commandArgs?.ElementAtOrDefault(i)?.ToString() ?? string.Empty;
+        return (Arg(first), Arg(first + 1));
     }
 
     internal static IMessageSummary NewestMatch(IEnumerable<IMessageSummary> messages, string subject, string from)
@@ -315,6 +331,26 @@ public class Outlook(Timeline timeline, TimelineHandler handler, CancellationTok
         return message.Attachments.FirstOrDefault(a => fileName == "*" ||
                    string.Equals(a.ContentDisposition?.FileName ?? a.ContentType.Name, fileName, StringComparison.OrdinalIgnoreCase))
                ?? throw new FileNotFoundException($"no attachment '{fileName}' in '{message.Subject}'");
+    }
+
+    internal static async Task SaveAttachment(MimeEntity attachment, string path, CancellationToken token)
+    {
+        var file = new FileStream(path, FileMode.CreateNew);
+        try
+        {
+            await using (file)
+            {
+                if (attachment is MessagePart attached)
+                    await attached.Message.WriteToAsync(file, token);
+                else
+                    await ((MimePart)attachment).Content.DecodeToAsync(file, token);
+            }
+        }
+        catch
+        {
+            File.Delete(path);
+            throw;
+        }
     }
 
     /// <summary>
