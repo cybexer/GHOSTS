@@ -75,6 +75,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Include="..\..\docs\core\handlers\*.md" LinkBase="docs/handlers" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Update="nlog.config">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>

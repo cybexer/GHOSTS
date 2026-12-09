@@ -52,6 +52,7 @@ jobs:
             src/Ghosts.Domain \
             src/Ghosts.Animator \
             src/Ghosts.Frontend \
+            docs/core/handlers \
             schemas/scenario-document/v1 \
             schemas/scenario-document/corpus \
             configuration/grafana \

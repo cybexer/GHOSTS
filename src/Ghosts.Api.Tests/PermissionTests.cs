@@ -113,6 +113,8 @@ public class PermissionTests
         // Timelines sent to machines
         { "GET", "/api/timelines/00000000-0000-0000-0000-000000000000", "cd", "int" },
         { "POST", "/api/timelines", "ro", "cd" },
+        // Handler docs: whoever reads timelines
+        { "GET", "/api/docs/handlers", "cd", "int" },
         // Saved timelines: write Content Developer
         { "GET", "/api/savedtimelines", "ro", "int" },
         { "POST", "/api/savedtimelines", "cd", "ro" },
