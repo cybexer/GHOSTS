@@ -39,7 +39,7 @@ Instead of the reserved word you can give a path. If a reserved word finds nothi
 | Key | Type | Default | Effect |
 |---|---|---|---|
 | `CredentialsFile` | string (path) | none | JSON file with the credentials. |
-| `Credentials` | object | none | The same credentials inline. Wins over `CredentialsFile` when both are set. One of the two is required; without them the handler does nothing. |
+| `Credentials` | object | none | The same credentials inline. Wins over `CredentialsFile` when both are set. One of the two is required; without them an error is reported and the handler waits 1 minute before trying again. |
 | `UploadDirectory` | string (path) | `<home>/Downloads` | Folder that `[localfile]` picks from (top level only). Environment variables such as `%USERPROFILE%` are expanded. If the folder does not exist, the default is used. |
 | `TimeBetweenCommandsMin` | integer (ms) | 0 | Lower bound of the random pause after each SFTP command. |
 | `TimeBetweenCommandsMax` | integer (ms) | 0 | Upper bound of that pause. The pause only happens when both are above 0 and Min is less than Max. |
@@ -101,8 +101,6 @@ The password must be Base64-encoded UTF-8 text (`cGFzc3dvcmQ=` is `password`). T
 ## Notes
 
 - `DelayBefore` and `DelayAfter` are milliseconds: a number, or `{"random": true, "min": ..., "max": ...}`. A string such as `"5000"` counts as 0.
-- In `random` mode `DelayAfter` is applied twice per event (each time with jitter), so the real pause is about double.
 - `<home>` is the `HOME` environment variable. Windows does not set it by default, so on Windows set `HOME` for the client (needed for `get`) or at least set `UploadDirectory` (for `put`).
-- `[remotedir]` sometimes finds nothing even when subdirectories exist, if the directory also holds files; that `cd` or `ls` is then skipped.
 - Command results are not reported; the report holds the host and the command list. A failed connection is reported as an error.
 - Prefer `Credentials` when the timeline is managed from the server, so the timeline is self-contained.

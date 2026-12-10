@@ -37,6 +37,7 @@ public class Outlook(Timeline timeline, TimelineHandler handler, CancellationTok
             string.IsNullOrWhiteSpace(smtpHostObj?.ToString()))
         {
             ReportError(Handler.HandlerType.ToString(), ErrorCode.HandlerCrashed, "smtp-host is not set in the timeline's handlerArgs");
+            await Task.Delay(FailureDelay, Token);
             return;
         }
 

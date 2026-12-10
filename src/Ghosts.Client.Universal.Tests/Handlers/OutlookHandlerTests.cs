@@ -53,16 +53,17 @@ public class OutlookHandlerTests
     }
 
     [Fact]
-    public void Outlook_Run_WithNoSmtpHost_CompletesWithoutThrowing()
+    public void Outlook_Run_WithNoSmtpHost_WaitsBeforeRetrying_UntilCancelled()
     {
-        var timeline = CreateTimeline();
+        // Missing configuration must not make a looping handler spin: RunOnce waits FailureDelay before returning
         var handler = CreateHandler(new Dictionary<string, object>());
         var cts = new CancellationTokenSource();
 
-        var outlookHandler = new Outlook(timeline, handler, cts.Token);
+        var run = Task.Run(() => new Outlook(CreateTimeline(), handler, cts.Token).Run());
 
-        // Without smtp-host, the handler logs an error and returns
-        outlookHandler.Run();
+        Assert.False(run.Wait(500), "RunOnce returned at once instead of waiting before the next try");
+        cts.Cancel();
+        Assert.True(run.Wait(5000), "RunOnce did not stop on cancellation");
     }
 
     [Fact]

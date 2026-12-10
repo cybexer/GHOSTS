@@ -117,7 +117,7 @@ namespace Ghosts.Client.Universal.Handlers;
         }
 
         
-        internal static IWebDriver GetDriver(TimelineHandler handler, out int? processId)
+        internal static ChromeOptions GetOptions(TimelineHandler handler)
         {
             var options = new ChromeOptions();
             options.AddArguments("disable-infobars");
@@ -176,7 +176,7 @@ namespace Ghosts.Client.Universal.Handlers;
 
                 if (handler.HandlerArgs.ContainsKeyWithOption("blockimages", "true"))
                 {
-                    options.AddLocalStatePreference("profile.managed_default_content_settings.images", 2);
+                    options.AddUserProfilePreference("profile.managed_default_content_settings.images", 2);
                 }
 
                 if (handler.HandlerArgs.ContainsKeyWithOption("blockflash", "true"))
@@ -186,7 +186,7 @@ namespace Ghosts.Client.Universal.Handlers;
 
                 if (handler.HandlerArgs.ContainsKeyWithOption("blockscripts", "true"))
                 {
-                    options.AddLocalStatePreference("profile.managed_default_content_settings.javascript", 1);
+                    options.AddUserProfilePreference("profile.managed_default_content_settings.javascript", 2);
                 }
 
                 if (handler.HandlerArgs.ContainsKey("ua-string"))
@@ -194,13 +194,13 @@ namespace Ghosts.Client.Universal.Handlers;
                     switch (handler.HandlerArgs["ua-string"].ToString()?.ToLower())
                     {
                         case "random":
-                            options.AddUserProfilePreference("general.useragent.override", UserAgentManager.Get());
+                            options.AddArgument($"--user-agent={UserAgentManager.Get()}");
                             break;
                         case "strict":
-                            options.AddUserProfilePreference("general.useragent.override", UserAgentManager.GetBrowserSpecific("chrome"));
+                            options.AddArgument($"--user-agent={UserAgentManager.GetBrowserSpecific("chrome")}");
                             break;
                         default:
-                            options.AddUserProfilePreference("general.useragent.override", handler.HandlerArgs["ua-string"].ToString() ?? string.Empty);
+                            options.AddArgument($"--user-agent={handler.HandlerArgs["ua-string"]}");
                             break;
                     }
                 }
@@ -241,6 +241,12 @@ namespace Ghosts.Client.Universal.Handlers;
             options.AddArguments("--safebrowsing-disable-download-protection");
             options.AddArguments("--safebrowsing-disable-extension-blacklist");
 
+            return options;
+        }
+
+        internal static IWebDriver GetDriver(TimelineHandler handler, out int? processId)
+        {
+            var options = GetOptions(handler);
             if (!string.IsNullOrEmpty(Program.Configuration.ChromeExtensions))
             {
                 options.AddArguments($"--load-extension={Program.Configuration.ChromeExtensions}");

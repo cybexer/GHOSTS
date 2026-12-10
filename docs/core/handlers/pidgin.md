@@ -33,7 +33,7 @@ A list of recipient JIDs, for example `"bob@chat.example.org"`. Recipients are p
 | `RepliesMax` | integer | 6 | Most messages per event. |
 | `delay-jitter` | integer 0-50 | 0 | Varies the wait between messages and `DelayAfter` randomly by up to ± this percentage. Other values become 0. |
 
-If any required key is missing, the handler logs an error and does nothing. Numbers may be written as JSON numbers or strings; negative or unreadable numbers keep the default.
+If any required key is missing, or CommandArgs is empty, the handler logs an error and waits 1 minute before trying again. Numbers may be written as JSON numbers or strings; negative or unreadable numbers keep the default.
 
 ## Example
 
@@ -81,4 +81,4 @@ If any required key is missing, the handler logs an error and does nothing. Numb
 - Keep `RepliesMin` at or below `RepliesMax`, and `TimeBetweenMessagesMin` at or below `TimeBetweenMessagesMax`; otherwise the event stops with an error.
 - The handler only sends. It does not read or answer incoming messages.
 - Only STARTTLS on the normal port is supported, not direct TLS (port 5223). The server must offer SASL PLAIN.
-- A message whose STARTTLS or login fails is logged as an error but still reported to the server as sent.
+- A message whose STARTTLS or login fails is not sent; it is reported to the server as a connection error.

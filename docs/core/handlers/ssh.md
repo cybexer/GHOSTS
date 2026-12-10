@@ -34,8 +34,8 @@ Reserved words, replaced before a command is sent:
 | Key | Type | Default | Effect |
 |---|---|---|---|
 | `CredentialsFile` | string (path) | none | JSON file with the credentials. |
-| `Credentials` | object | none | The same credentials inline. Wins over `CredentialsFile` when both are set. One of the two is required; without them the handler does nothing. |
-| `ValidExts` | string | `txt;py;log;c;o;jpg;cs;dll;so;zip;gz;jar` | `;`-separated extensions used by `[randomextension]`. The last entry is never picked. |
+| `Credentials` | object | none | The same credentials inline. Wins over `CredentialsFile` when both are set. One of the two is required; without them an error is reported and the handler waits 1 minute before trying again. |
+| `ValidExts` | string | `txt;py;log;c;o;jpg;cs;dll;so;zip;gz;jar` | `;`-separated extensions used by `[randomextension]`. |
 | `CommandTimeout` | integer (ms) | 1000 | How long the shell must stay silent before a command counts as finished. Raise it for slow commands. |
 | `TimeBetweenCommandsMin` | integer (ms) | 0 | Lower bound of the random pause after each command. |
 | `TimeBetweenCommandsMax` | integer (ms) | 0 | Upper bound of that pause. The pause only happens when both are above 0 and Min is less than Max. |
@@ -97,7 +97,6 @@ The password must be Base64-encoded UTF-8 text (`cGFzc3dvcmQ=` is `password`). T
 ## Notes
 
 - `DelayBefore` and `DelayAfter` are milliseconds: a number, or `{"random": true, "min": ..., "max": ...}`. A string such as `"5000"` counts as 0.
-- In `random` mode `DelayAfter` is applied twice per event (each time with jitter), so the real pause is about double.
 - Command output is not reported; the report holds the host and the command list. A failed connection is reported as an error.
 - Commands run in an interactive shell with no input, so avoid commands that prompt (for example `sudo` with a password, or `less`).
 - Prefer `Credentials` when the timeline is managed from the server, so the timeline is self-contained.

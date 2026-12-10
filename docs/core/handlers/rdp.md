@@ -30,7 +30,7 @@ What a session does:
 | Key | Type | Default | Effect |
 |---|---|---|---|
 | `CredentialsFile` | string (path) | none | JSON file with the credentials. |
-| `Credentials` | object | none | The same credentials inline. Wins over `CredentialsFile` when both are set. One of the two is required; without them the handler does nothing. |
+| `Credentials` | object | none | The same credentials inline. Wins over `CredentialsFile` when both are set. One of the two is required; without them an error is reported and the handler waits 1 minute before trying again. |
 | `execution-time` | integer (ms) | 20000 | How long a session stays open. Negative values become 20000. |
 | `mouse-sleep-time` | integer (ms) | 10000 | Interval between mouse moves (Windows) or between session checks (Linux). The session lasts until the sum of intervals reaches `execution-time`. Negative values become 10000. |
 | `execution-probability` | integer 0-100 | 100 | Chance that a cycle opens a session; a skipped cycle just waits `DelayAfter` once. Out-of-range values become 100. |
@@ -94,8 +94,7 @@ A `custom-login` value looks like `"#DELAY1000\n{TAB}{TAB}{ENTER}\n#DELAY1000\n#
 ## Notes
 
 - `DelayBefore` and `DelayAfter` are milliseconds: a number, or `{"random": true, "min": ..., "max": ...}`. A string such as `"5000"` counts as 0.
-- When a session is attempted, `DelayAfter` is applied twice (each time with jitter), so the real pause is about double.
-- On Windows, keep `mouse-sleep-time` above 0: with 0 the session never ends. `delay-jitter` does not vary the mouse interval on Windows.
+- On Windows, keep `mouse-sleep-time` above 0: with 0 the session never ends. `delay-jitter` varies the mouse interval too.
 - On Windows the client reports every mouse move (handler name `RDP`); on Linux it reports once per completed session.
 - On Linux the password is passed on the command line, so other local users can see it in the process list.
 

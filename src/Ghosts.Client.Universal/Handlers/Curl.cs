@@ -96,7 +96,7 @@ public class Curl(Timeline entireTimeline, TimelineHandler timelineHandler, Canc
         }
     }
 
-    private void ProcessCommand(string command)
+    private void ProcessCommand(string command, bool deepBrowse = true)
     {
         try
         {
@@ -105,7 +105,7 @@ public class Curl(Timeline entireTimeline, TimelineHandler timelineHandler, Canc
             try
             {
                 var uri = new Uri(escapedArgs);
-                _currentHost = $"{uri.Scheme}://{uri.Host}";
+                _currentHost = uri.GetLeftPart(UriPartial.Authority);
             }
             catch (Exception e)
             {
@@ -113,6 +113,7 @@ public class Curl(Timeline entireTimeline, TimelineHandler timelineHandler, Canc
                 {
                     throw;
                 }
+                _currentHost = null; // not a bare URL: no base to follow links from
                 _log.Debug(e);
             }
 
@@ -144,7 +145,7 @@ public class Curl(Timeline entireTimeline, TimelineHandler timelineHandler, Canc
             }
 
             Report(new ReportItem { Handler = HandlerType.Curl.ToString(), Command = escapedArgs, Result = Result, StartedUtc = started, ProcessId = p.Id });
-            DeepBrowse();
+            if (deepBrowse) DeepBrowse();
         }
         catch (Exception e)
         {
@@ -161,7 +162,7 @@ public class Curl(Timeline entireTimeline, TimelineHandler timelineHandler, Canc
     /// </summary>
     private void DeepBrowse()
     {
-        if (_stickiness <= 0) return;
+        if (_stickiness <= 0 || _currentHost == null) return;
         var random = new Random();
         if (random.Next(100) >= _stickiness) return;
 
@@ -182,6 +183,7 @@ public class Curl(Timeline entireTimeline, TimelineHandler timelineHandler, Canc
                 }
 
                 var linkManager = new LinkManager(0);
+                linkManager.SetCurrent(new Uri(_currentHost));
                 foreach (var node in nodes)
                 {
                     if (!node.HasAttributes
@@ -215,7 +217,7 @@ public class Curl(Timeline entireTimeline, TimelineHandler timelineHandler, Canc
                 if (!string.IsNullOrEmpty(href))
                 {
                     Result = "";
-                    ProcessCommand(href);
+                    ProcessCommand(href, false);
                 }
             }
             catch (Exception e)

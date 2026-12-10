@@ -110,6 +110,7 @@ nav:
           - NPCSystem: core/handlers/npc_system.md
           - Office:
               - Excel: core/handlers/excel.md
+              - Light Office (LightWord|LightExcel|LightPowerPoint): core/handlers/light_office.md
               - Outlook: core/handlers/outlook.md
               - Outlookv2: core/handlers/outlookv2.md
               - PowerPoint: core/handlers/powerpoint.md

@@ -18,6 +18,8 @@ namespace Ghosts.Client.Universal.Handlers;
 public class PowerPoint(Timeline entireTimeline, TimelineHandler timelineHandler, CancellationToken cancellationToken)
     : BaseHandler(entireTimeline, timelineHandler, cancellationToken)
 {
+    internal const int PdfFormat = 32; // ppSaveAsPDF
+
     protected override Task RunOnce()
     {
         if (!OperatingSystem.IsWindows())
@@ -227,7 +229,7 @@ public class PowerPoint(Timeline entireTimeline, TimelineHandler timelineHandler
                         var outputFileName = timelineEvent.CommandArgs.Contains("pdf-vary-filenames")
                             ? $"{defaultSaveDirectory}\\{RandomFilename.Generate()}.pdf"
                             : path.Replace(".pptx", ".pdf");
-                        object fileFormat = 17; //PpSaveAsFileType.ppSaveAsPDF;
+                        object fileFormat = PdfFormat;
 
                         document.SaveAs(outputFileName, fileFormat, -1); //embedFonts = -1
                         // end save as pdf

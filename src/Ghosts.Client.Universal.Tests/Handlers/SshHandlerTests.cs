@@ -2,8 +2,12 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using Ghosts.Client.Universal.Handlers;
+using Ghosts.Client.Universal.Infrastructure;
 using Ghosts.Domain;
 using Newtonsoft.Json;
 using Xunit;
@@ -58,17 +62,39 @@ public class SshHandlerTests
     }
 
     [Fact]
-    public void Ssh_Run_WithNoCredentials_CompletesWithoutException()
+    public void Ssh_Run_WithNoCredentials_WaitsBeforeRetrying_UntilCancelled()
     {
-        // When no credentials are supplied, the handler logs an error and returns
-        var timeline = CreateTimeline();
+        // Missing credentials must not make a looping handler spin: RunOnce waits FailureDelay before returning
         var handler = CreateHandler(new Dictionary<string, object>());
         var cts = new CancellationTokenSource();
 
-        var sshHandler = new Ssh(timeline, handler, cts.Token);
+        var run = Task.Run(() => new Ssh(CreateTimeline(), handler, cts.Token).Run());
 
-        // Should complete without throwing - the handler logs the missing credentials error
-        sshHandler.Run();
+        Assert.False(run.Wait(500), "RunOnce returned at once instead of waiting before the next try");
+        cts.Cancel();
+        Assert.True(run.Wait(5000), "RunOnce did not stop on cancellation");
+    }
+
+    [Fact]
+    public void Ssh_Run_WaitsDelayAfterOncePerEvent()
+    {
+        var handler = CreateHandler();
+        handler.TimeLineEvents = new List<TimelineEvent> { new() { Command = "random", CommandArgs = new List<object> { "" }, DelayAfter = 1000, DelayBefore = 0 } };
+
+        var watch = Stopwatch.StartNew();
+        new Ssh(CreateTimeline(), handler, CancellationToken.None).Run();
+
+        Assert.InRange(watch.ElapsedMilliseconds, 1000, 1900);
+    }
+
+    [Fact]
+    public void Ssh_RandomExtension_CanPickTheLastExtension()
+    {
+        var support = new SshSupport(CancellationToken.None) { ValidExts = new[] { "first", "last" } };
+
+        var picked = Enumerable.Range(0, 200).Select(_ => support.ParseSshCmd(null, "touch x.[randomextension]")).ToList();
+
+        Assert.Contains("touch x.last", picked);
     }
 
     [Fact]

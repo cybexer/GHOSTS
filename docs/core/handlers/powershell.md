@@ -1,6 +1,6 @@
 # PowerShell Configuration
 
-The PowerShell handler runs PowerShell commands, as a user typing into a PowerShell console would. Use `"HandlerType": "PowerShell"`. Windows only: the handler always starts `powershell.exe` (Windows PowerShell), also on Linux and macOS, where that program does not exist.
+The PowerShell handler runs PowerShell commands, as a user typing into a PowerShell console would. Use `"HandlerType": "PowerShell"`. On Windows it starts `powershell.exe` (Windows PowerShell); on Linux and macOS it starts `pwsh` (PowerShell 7), which must be installed and on the PATH.
 
 ## Commands
 
@@ -13,7 +13,7 @@ The PowerShell handler runs PowerShell commands, as a user typing into a PowerSh
 
 ## CommandArgs
 
-Each CommandArg is PowerShell input. Every one (and the Command itself in sequence mode) starts a new `powershell.exe` process; the text is written to its standard input, then input is closed and the handler waits for the output. Nothing carries over between them: a `Set-Location` or variable in one line is gone in the next. Put dependent commands on one line, separated by `;`.
+Each CommandArg is PowerShell input. Every one (and the Command itself in sequence mode) starts a new `powershell.exe` or `pwsh` process; the text is written to its standard input, then input is closed and the handler waits for the output. Nothing carries over between them: a `Set-Location` or variable in one line is gone in the next. Put dependent commands on one line, separated by `;`.
 
 Placeholders of the form `{name}` are replaced using the `replace` HandlerArg (see below). Text in braces that has no matching name is left as it is. There are no other reserved words.
 

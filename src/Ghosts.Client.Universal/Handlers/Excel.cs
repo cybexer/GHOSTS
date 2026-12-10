@@ -18,6 +18,8 @@ namespace Ghosts.Client.Universal.Handlers;
 public class Excel(Timeline entireTimeline, TimelineHandler timelineHandler, CancellationToken cancellationToken)
     : BaseHandler(entireTimeline, timelineHandler, cancellationToken)
 {
+    internal const int PdfFormat = 0; // xlTypePDF
+
     protected override Task RunOnce()
     {
         if (!OperatingSystem.IsWindows())
@@ -235,7 +237,7 @@ public class Excel(Timeline entireTimeline, TimelineHandler timelineHandler, Can
                             ? $"{defaultSaveDirectory}\\{RandomFilename.Generate()}.pdf"
                             : path.Replace(".xlsx", ".pdf");
                         // Save document into PDF Format
-                        document.ExportAsFixedFormat(17,
+                        document.ExportAsFixedFormat(PdfFormat,
                             pdfFileName);
                         // end save as pdf
 

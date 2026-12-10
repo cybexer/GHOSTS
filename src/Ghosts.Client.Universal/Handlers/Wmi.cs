@@ -94,6 +94,7 @@ public class Wmi(Timeline entireTimeline, TimelineHandler timelineHandler, Cance
             if (_currentCreds == null)
             {
                 ReportError(Handler.HandlerType.ToString(), ErrorCode.CredentialsMissing, "No credentials supplied, either CredentialsFile or Credentials must be supplied in handler args");
+                if (Token.WaitHandle.WaitOne(FailureDelay)) Token.ThrowIfCancellationRequested();
                 return Task.CompletedTask;
             }
 
@@ -137,9 +138,6 @@ public class Wmi(Timeline entireTimeline, TimelineHandler timelineHandler, Cance
                     if (!string.IsNullOrEmpty(cmd.ToString()))
                     {
                         ExecuteWmi(timelineEvent, cmd.ToString());
-                    }
-                    if (timelineEvent.DelayAfterActual > 0) {
-                        if (Token.WaitHandle.WaitOne(Jitter.JitterFactorDelay(timelineEvent.DelayAfterActual, _jitterFactor))) Token.ThrowIfCancellationRequested();
                     }
                     break;
             }

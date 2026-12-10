@@ -2,8 +2,11 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
 using Ghosts.Client.Universal.Handlers;
 using Ghosts.Client.Universal.TimelineManager;
 using Ghosts.Domain;
@@ -84,16 +87,43 @@ public class RdpHandlerTests
     }
 
     [Fact]
-    public void Rdp_Run_WithNoCredentials_CompletesGracefully()
+    public void Rdp_Run_WithNoCredentials_WaitsBeforeRetrying_UntilCancelled()
     {
-        // When no credentials are supplied, handler should log error and return gracefully
-        var timeline = CreateTimeline();
+        // Missing configuration must not make a looping handler spin: RunOnce waits FailureDelay before returning
         var handler = CreateHandler(new Dictionary<string, object>());
         var cts = new CancellationTokenSource();
 
-        var rdpHandler = new Rdp(timeline, handler, cts.Token);
+        var run = Task.Run(() => new Rdp(CreateTimeline(), handler, cts.Token).Run());
 
-        rdpHandler.Run(); // Should complete without throwing
+        Assert.False(run.Wait(500), "RunOnce returned at once instead of waiting before the next try");
+        cts.Cancel();
+        Assert.True(run.Wait(5000), "RunOnce did not stop on cancellation");
+    }
+
+    [Fact]
+    public void Rdp_Run_WaitsDelayAfterOncePerEvent()
+    {
+        var handler = CreateHandler();
+        handler.TimeLineEvents = new List<TimelineEvent> { new() { Command = "random", CommandArgs = new List<object> { "" }, DelayAfter = 1000, DelayBefore = 0 } };
+
+        var watch = Stopwatch.StartNew();
+        new Rdp(CreateTimeline(), handler, CancellationToken.None).Run();
+
+        Assert.InRange(watch.ElapsedMilliseconds, 1000, 1900);
+    }
+
+    [Fact]
+    public void Rdp_MouseSleepTime_IsVariedByDelayJitter()
+    {
+        var handler = CreateHandler();
+        handler.HandlerArgs["delay-jitter"] = "50";
+        handler.TimeLineEvents = new List<TimelineEvent>();
+        var rdp = new Rdp(CreateTimeline(), handler, CancellationToken.None);
+        rdp.Run(); // reads the handler args
+
+        var sleeps = Enumerable.Range(0, 20).Select(_ => rdp.MouseSleepTime()).Distinct().ToList();
+
+        Assert.True(sleeps.Count > 1, $"mouse sleep time did not vary: {string.Join(",", sleeps)}");
     }
 
     [Fact]

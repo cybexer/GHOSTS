@@ -119,6 +119,7 @@ namespace Ghosts.Client.Universal.Handlers;
                 if (_currentCreds == null)
                 {
                     ReportError(Handler.HandlerType.ToString(), ErrorCode.CredentialsMissing, "No credentials supplied, either CredentialsFile or Credentials must be supplied in handler args");
+                    if (Token.WaitHandle.WaitOne(FailureDelay)) Token.ThrowIfCancellationRequested();
                     return Task.CompletedTask;
                 }
 
@@ -157,7 +158,6 @@ namespace Ghosts.Client.Universal.Handlers;
                         {
                             ExecuteCommand(timelineEvent, cmd.ToString());
                         }
-                        if (Token.WaitHandle.WaitOne(Jitter.JitterFactorDelay(timelineEvent.DelayAfterActual,  _jitterFactor))) Token.ThrowIfCancellationRequested();
                         break;
                 }
 

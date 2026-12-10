@@ -35,14 +35,14 @@ With `random`, CommandArgs must not be empty, and every entry needs the `|<dbKey
 
 | Key | Type | Default | Effect |
 |---|---|---|---|
-| `DatabaseTargets` | object | none, required | Accounts and table descriptions; see below. Without it the handler does nothing. |
-| `ismssql` | string | `"false"` | The string `"true"` targets Microsoft SQL Server; anything else targets MySQL. Write it as a string: a JSON `true` makes the handler fail. |
-| `port` | integer | 3306, or 1433 when `ismssql` is `"true"` | Server port, used for every target. |
+| `DatabaseTargets` | object | none, required | Accounts and table descriptions; see below. Without it (or if it cannot be read) the handler logs an error and waits 1 minute, then tries again (`Loop` true) or ends. |
+| `ismssql` | boolean | false | `true` or `"true"` (in any case) targets Microsoft SQL Server; anything else targets MySQL. |
+| `port` | integer | 3306, or 1433 when `ismssql` is true | Server port, used for every target. |
 | `query-limit` | integer | 0 | Most rows read per query. 0 reads the whole table. |
 | `max-rows` | integer | 0 | When above 0 and a table holds more rows than this, the cycle deletes a row instead of rolling for an action. 0 means no limit. |
-| `delete-probability` | integer | 20 | Percent chance of a delete. |
-| `insert-probability` | integer | 30 | Percent chance of an insert. |
-| `query-probability` | integer | 50 | Has no effect of its own: when `delete-probability` is set, the query chance takes that value instead; otherwise it stays 50. |
+| `delete-probability` | integer 0-100 | 20 | Percent chance of a delete. Out-of-range values become 20. |
+| `insert-probability` | integer 0-100 | 30 | Percent chance of an insert. Out-of-range values become 30. |
+| `query-probability` | integer 0-100 | 50 | Percent chance of a query. Out-of-range values become 50. |
 | `delay-jitter` | integer 0-50 | 0 | Varies `DelayAfter` randomly by up to ± this percentage. Other values become 0. |
 
 ### DatabaseTargets
@@ -157,6 +157,6 @@ CREATE TABLE Employees (
 ## Notes
 
 - `DelayBefore` and `DelayAfter` are milliseconds: a number, or `{"random": true, "min": ..., "max": ...}`. A string such as `"5000"` counts as 0. `delay-jitter` does not apply to `DelayBefore`.
-- Probabilities are not range-checked. Delete is rolled first, so with the defaults about 21% of cycles delete, 31% insert and the rest query.
+- A probability outside 0-100 falls back to its default; a value that is not a whole number is logged and also leaves the default. Delete is rolled first, so with the defaults about 21% of cycles delete, 31% insert and the rest query.
 - SQL Server connections trust the server certificate without checking it.
 - Every cycle opens new connections; a connection or SQL error is logged and the cycle is reported as `noaction`.

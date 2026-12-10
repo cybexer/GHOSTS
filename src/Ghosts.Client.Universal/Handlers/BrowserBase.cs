@@ -208,14 +208,22 @@ public abstract class BaseBrowserHandler(Timeline timeline, TimelineHandler hand
                     case "random":
                         ParseRandomHandlerArgs(handler);
                         DoRandomCommand(handler, timelineEvent);
-                        if (Restart) return; //restart has been requested
+                        if (Restart)
+                        {
+                            _actionsCount = 0;
+                            throw new Exception("Restarting Browser"); // do a hard restart
+                        }
                         break;
 
                     case "randomalt":
                         ParseRandomHandlerArgs(handler);
                         _postHelper ??= new PostContentManager();
                         DoRandomAltCommand(handler, timelineEvent);
-                        if (Restart) return; //restart has been requested
+                        if (Restart)
+                        {
+                            _actionsCount = 0;
+                            throw new Exception("Restarting Browser"); // do a hard restart
+                        }
                         break;
 
 

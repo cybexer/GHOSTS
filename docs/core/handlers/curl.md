@@ -24,9 +24,15 @@ So make the Command a URL as well. A word such as `random` is treated by curl as
 
 | Key | Type | Default | Effect |
 |---|---|---|---|
-| `stickiness` | integer 0-100 | 0 | Meant as the percent chance of following links on the same site after a request. Currently has no effect: no link is ever followed. |
-| `stickiness-depth-min` | integer | 1 | Meant as the fewest links to follow. Currently has no effect. |
-| `stickiness-depth-max` | integer | 10 | Meant as the most links to follow. Currently has no effect. |
+| `stickiness` | integer 0-100 | 0 | Percent chance, after each Command or CommandArg request, of following links from the returned page (see Stickiness). 0 never follows links. |
+| `stickiness-depth-min` | integer | 1 | Fewest links followed in a row. |
+| `stickiness-depth-max` | integer | 10 | Links followed in a row stay below this number: from `stickiness-depth-min` up to `stickiness-depth-max` - 1. When min is above max, no links are followed. |
+
+### Stickiness
+
+When the roll succeeds, the handler picks a number of links from `stickiness-depth-min` up to `stickiness-depth-max` - 1, then for each one: takes the `<a href>` links from the output (for the first link, the accumulated output described above), picks one at random (links on the same site first), requests it with curl (adding `-A` as above), reports it, and waits. The wait is the `DelayAfter` of the last event that finished with one above 0, or 500 ms before that. Relative links are resolved against the scheme, host and port of the request. It stops early when a page has no usable links.
+
+Links are only followed after a request that is a bare URL, such as `https://www.example.com/`. A request with curl options (`-s -L https://...`) is still made but never followed. Link URLs are lower-cased. Links starting with `//` and links in the client's deny list are skipped. Followed links are requested as bare URLs; they do not trigger further stickiness of their own.
 
 ## Example
 

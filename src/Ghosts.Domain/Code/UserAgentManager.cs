@@ -31,7 +31,7 @@ namespace Ghosts.Domain.Code
 
         public static string GetBrowserSpecific(string type)
         {
-            var file = Path.Combine(ApplicationDetails.UserAgents.Path, type, ".txt");
+            var file = Path.Combine(ApplicationDetails.UserAgents.Path, $"{type}.txt");
             var entries = GetEntries(file);
             return entries.PickRandom();
         }

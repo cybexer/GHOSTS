@@ -83,21 +83,21 @@ Placeholders in URLs, including URLs in JSON requests, are replaced each time th
 
 ## HandlerArgs
 
-All values are optional. Boolean switches must be the string `"true"`. A JSON `true` (no quotes) makes the browser fail to start, and `"True"` or any other string is ignored.
+All values are optional. Boolean switches are on when set to `true` or `"true"` (in any case); any other value leaves them off.
 
 ### Browser setup
 
 | Key | Type | Default | Effect |
 |-----|------|---------|--------|
-| `isheadless` | `"true"` | off | Runs without a visible window. |
-| `incognito` | `"true"` | off | Starts a private window. Chrome and Edge only; it has no effect on Firefox. |
-| `blockimages` | `"true"` | off | Blocks images. |
-| `blockstyles` | `"true"` | off | Blocks stylesheets on Firefox. It currently has no effect on Chrome and Edge. |
-| `blockscripts` | `"true"` | off | Blocks JavaScript on Firefox. It currently has no effect on Chrome and Edge. Do not use it with `outlook`, `social` or `guacamole`. |
-| `blockflash` | `"true"` | off | Disables the Flash plug-in on Firefox. It has no effect on Chrome and Edge. |
-| `accept-insecure-certificates` | `"true"` | off | Accepts self-signed or otherwise invalid TLS certificates. |
+| `isheadless` | boolean | off | Runs without a visible window. |
+| `incognito` | boolean | off | Starts a private window. Chrome and Edge only; it has no effect on Firefox. |
+| `blockimages` | boolean | off | Blocks images. |
+| `blockstyles` | boolean | off | Blocks stylesheets on Firefox. It has no effect on Chrome and Edge, which have no setting to block stylesheets. |
+| `blockscripts` | boolean | off | Blocks JavaScript. Do not use it with `outlook`, `social` or `guacamole`. |
+| `blockflash` | boolean | off | Disables the Flash plug-in on Firefox. It has no effect on Chrome and Edge. |
+| `accept-insecure-certificates` | boolean | off | Accepts self-signed or otherwise invalid TLS certificates. |
 | `javascript-enable` | any value | off | Allows `js.executescript`. The key only needs to be present; even `"false"` turns it on. |
-| `ua-string` | string | browser default | Sets the user agent on Firefox: `random` picks one from the client's `config/user-agents/*.txt`, any other text is used as-is. `strict` currently makes the browser fail to start. It currently has no effect on Chrome and Edge. |
+| `ua-string` | string | browser default | Sets the user agent: `random` picks one from any of the client's `config/user-agents/*.txt` files, `strict` picks one from the browser's own file (`chrome.txt`, `edge.txt` or `firefox.txt`), and any other text is used as-is. |
 | `command-line-args` | array of strings | none | Extra browser command-line arguments, for example `["--ignore-certificate-errors"]`. |
 | `executable-location` | string | installed browser | Path to the browser program. Chrome and Edge only. |
 | `browser-id` | string | random UUID | Tags the browser process so that GHOSTS can find and stop it on Linux. Set it only if you need a fixed tag. |
@@ -112,7 +112,7 @@ All values are optional. Boolean switches must be the string `"true"`. A JSON `t
 | `visited-remember` | number | 5 | How many recently visited links are not chosen again. |
 | `browse-probability` | 0-100 | 100 | `randomalt` only: chance (%) that each chosen URL or link is actually visited. Values outside 0-100 become 100. |
 | `delay-jitter` | 0-50 | 0 | Varies `DelayAfter` by up to ± this percent. Other values become 0. It applies only once a `random`, `randomalt`, `outlook`, `blog`, `sharepoint` or `social` event has run. |
-| `actions-before-restart` | number | off | Do not use. It does not restart the browser. Once the count is passed, `random` and `randomalt` make one request per pass with no `DelayAfter`. |
+| `actions-before-restart` | number | off | `random`, `randomalt`: once the browser has loaded more than this many pages, it is closed. With `"Loop": true` a new browser starts after a 1-minute pause and the count starts again from 0; with `"Loop": false` the handler stops. |
 | `url-replace` | array | none | Values for custom placeholders, for example `[{"team": ["red", "blue"]}, {"doc": ["plan", "memo"]}]` replaces `{team}` and `{doc}` in URLs with a random value from each list. |
 | `crawl-site-depth` | number | 1 | `crawl`: how many link levels to follow from the start page. With `1`, only the start page is visited, and that crawl browser is not closed. |
 | `crawl-proxy-local-url` | string | none | `crawl`: prefix added to links found inside an iframe with id `replay_iframe` (a pywb proxy replay). |

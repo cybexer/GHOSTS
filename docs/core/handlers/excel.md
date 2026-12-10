@@ -17,7 +17,7 @@ The Command is not read; it is only copied into the activity report (`create` is
 | Entry | Effect |
 | --- | --- |
 | `[0]` folder | Required. Where the workbook is saved. `%VAR%` is expanded; a relative path is relative to the client's install folder; the folder is created if missing. If there is no entry the event fails. |
-| `pdf` | Anywhere in the list: also export the workbook as PDF next to the xlsx file, with the same name. Currently this fails: the export uses the wrong format code, so the `.xlsx` is saved but the event is then reported as an error. |
+| `pdf` | Anywhere in the list: also export the workbook as PDF next to the xlsx file, with the same name. |
 | `pdf-vary-filenames` | Anywhere in the list, with `pdf`: the PDF gets its own random name. |
 | `save-array:['c:\\a','c:\\b']` | Anywhere in the list (shown as written inside a JSON string): save to a random folder from this list instead of `[0]` (`[0]` must still be present). `%VAR%` is expanded. If the list cannot be parsed, `[0]` is used. |
 

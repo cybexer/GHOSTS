@@ -2,10 +2,17 @@
 
 using System;
 using System.Collections.Generic;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using Ghosts.Client.Universal.Handlers;
 using Ghosts.Client.Universal.TimelineManager;
 using Ghosts.Domain;
+using NLog;
+using NLog.Config;
+using NLog.Targets;
 using Xunit;
 
 namespace Ghosts.Client.Universal.Tests.Handlers;
@@ -92,16 +99,75 @@ public class PidginHandlerTests
     }
 
     [Fact]
-    public void Pidgin_Run_WithNoXmppConfig_CompletesGracefully()
+    public void Pidgin_Run_WithNoXmppConfig_WaitsBeforeRetrying_UntilCancelled()
     {
-        // With no XMPP config, the handler should log an error and return without throwing
-        var timeline = CreateTimeline();
-        var handler = CreateHandler(new Dictionary<string, object>());
+        // Missing configuration must not make a looping handler spin: RunOnce waits FailureDelay before returning
+        AssertWaitsUntilCancelled(CreateHandler(new Dictionary<string, object>()));
+    }
+
+    [Fact]
+    public void Pidgin_Run_WithNoTargets_WaitsBeforeRetrying_UntilCancelled()
+    {
+        var handler = CreateHandler();
+        handler.TimeLineEvents[0].CommandArgs = new List<object>();
+
+        AssertWaitsUntilCancelled(handler);
+    }
+
+    private static void AssertWaitsUntilCancelled(TimelineHandler handler)
+    {
         var cts = new CancellationTokenSource();
 
-        var pidginHandler = new Pidgin(timeline, handler, cts.Token);
+        var run = Task.Run(() => new Pidgin(CreateTimeline(), handler, cts.Token).Run());
 
-        pidginHandler.Run(); // Should complete without exception
+        Assert.False(run.Wait(500), "RunOnce returned at once instead of waiting before the next try");
+        cts.Cancel();
+        Assert.True(run.Wait(5000), "RunOnce did not stop on cancellation");
+    }
+
+    // A server that rejects STARTTLS or the login must not count as a sent message.
+    [Theory]
+    [InlineData("false")]
+    [InlineData("true")]
+    public void Pidgin_Run_ReportsAnError_NotASentMessage_WhenTheServerRejects(string useTls)
+    {
+        var target = new MemoryTarget("pidgin-errors") { Layout = "${message}" };
+        var config = LogManager.Configuration ?? new LoggingConfiguration();
+        config.AddRuleForAllLevels(target, "TIMELINE");
+        LogManager.Configuration = config;
+
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var server = Task.Run(() =>
+        {
+            using var client = listener.AcceptTcpClient();
+            var stream = client.GetStream();
+            var buffer = new byte[4096];
+            int read;
+            while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                var request = Encoding.UTF8.GetString(buffer, 0, read);
+                var reply = request.Contains("<auth") || request.Contains("<starttls")
+                    ? "<failure/>"
+                    : "<stream:stream xmlns:stream='http://etherx.jabber.org/streams'>";
+                stream.Write(Encoding.UTF8.GetBytes(reply));
+            }
+        });
+
+        var jid = $"user-{Guid.NewGuid():N}@example.com";
+        var handler = CreateHandler();
+        handler.HandlerArgs["xmpp-server"] = "127.0.0.1";
+        handler.HandlerArgs["xmpp-port"] = ((IPEndPoint)listener.LocalEndpoint).Port.ToString();
+        handler.HandlerArgs["xmpp-use-tls"] = useTls;
+        handler.HandlerArgs["RepliesMax"] = "1";
+        handler.TimeLineEvents[0].CommandArgs = new List<object> { jid };
+
+        new Pidgin(CreateTimeline(), handler, CancellationToken.None).Run();
+        listener.Stop();
+        server.Wait(5000);
+
+        Assert.DoesNotContain(target.Logs, l => l.StartsWith("TIMELINE|") && l.Contains(jid));
+        Assert.Contains(target.Logs, l => l.StartsWith("ERROR|") && l.Contains(jid));
     }
 
     [Fact]

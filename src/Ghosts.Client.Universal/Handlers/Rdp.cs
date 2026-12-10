@@ -137,6 +137,7 @@ public class Rdp(Timeline entireTimeline, TimelineHandler timelineHandler, Cance
             if (_currentCreds == null)
             {
                 ReportError(Handler.HandlerType.ToString(), ErrorCode.CredentialsMissing, "No credentials supplied, either CredentialsFile or Credentials must be supplied in handler args");
+                if (Token.WaitHandle.WaitOne(FailureDelay)) Token.ThrowIfCancellationRequested();
                 return Task.CompletedTask;
             }
 
@@ -187,7 +188,6 @@ public class Rdp(Timeline entireTimeline, TimelineHandler timelineHandler, Cance
                             ExecuteRdp(timelineEvent, cmd.ToString());   
 #endif
                     }
-                    if (Token.WaitHandle.WaitOne(Jitter.JitterFactorDelay(timelineEvent.DelayAfterActual, _jitterFactor))) Token.ThrowIfCancellationRequested();
                     break;
             }
 
@@ -195,6 +195,8 @@ public class Rdp(Timeline entireTimeline, TimelineHandler timelineHandler, Cance
                 if (Token.WaitHandle.WaitOne(Jitter.JitterFactorDelay(timelineEvent.DelayAfterActual, _jitterFactor))) Token.ThrowIfCancellationRequested();
         }
     }
+
+    internal int MouseSleepTime() => Jitter.JitterFactorDelay(_mouseSleepTime, _jitterFactor);
 
     private void ExecuteRdp(TimelineEvent timelineEvent, string command)
     {
@@ -257,7 +259,7 @@ public class Rdp(Timeline entireTimeline, TimelineHandler timelineHandler, Cance
             while (totalTime < _executionTime && !(watchExit && process.HasExited))
             {
                 Token.ThrowIfCancellationRequested();
-                var sleepTime = Jitter.JitterFactorDelay(_mouseSleepTime, _jitterFactor);
+                var sleepTime = MouseSleepTime();
                 if (sleepTime <= 0) sleepTime = 1000;
                 if (Token.WaitHandle.WaitOne(sleepTime)) Token.ThrowIfCancellationRequested();
                 totalTime += sleepTime;
@@ -408,7 +410,7 @@ public class Rdp(Timeline entireTimeline, TimelineHandler timelineHandler, Cance
             while (totalTime <  _executionTime)
             {
                 var started = DateTime.UtcNow;
-                var sleepTime = Jitter.JitterFactorDelay(_mouseSleepTime, JitterFactor);
+                var sleepTime = MouseSleepTime();
                 if (Token.WaitHandle.WaitOne(sleepTime)) Token.ThrowIfCancellationRequested();  
                 totalTime += sleepTime;
                 winHandle = Winuser.FindWindow("TscShellContainerClass", caption);
