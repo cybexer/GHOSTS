@@ -18,7 +18,7 @@ public class DocsControllerTests
 
         var slugs = await api.Client().GetFromJsonAsync<string[]>("/api/docs/handlers");
 
-        Assert.Equal(22, slugs!.Length);
+        Assert.Equal(30, slugs!.Length);
         Assert.Equal(slugs.Order(StringComparer.Ordinal), slugs);
         Assert.Contains("outlook", slugs);
         Assert.DoesNotContain(slugs, s => s.EndsWith(".md"));
@@ -40,7 +40,7 @@ public class DocsControllerTests
     }
 
     [Theory]
-    [InlineData("bash")]
+    [InlineData("nosuchhandler")]
     [InlineData("outlook.md")]
     [InlineData("..%2Fappsettings")]
     [InlineData("..%2F..%2Fappsettings.json")]
