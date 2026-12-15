@@ -397,7 +397,7 @@ namespace Ghosts.Api.Infrastructure.Services
         public async Task<List<MachineErrorSummary>> GetErrorSummary(int minutes, CancellationToken ct)
         {
             var since = DateTime.UtcNow.AddMinutes(-minutes);
-            // clients send each handler+code+target at most every 5 minutes, so the window stays small enough to group in memory
+            // clients send each handler+code+target per timeline at most every 5 minutes, so the window stays small enough to group in memory
             var errors = await _context.HistoryErrors
                 .Where(o => o.CreatedUtc >= since)
                 .Join(_context.Machines.Where(m => m.Status == StatusType.Active), o => o.MachineId, m => m.Id, (o, _) => o)

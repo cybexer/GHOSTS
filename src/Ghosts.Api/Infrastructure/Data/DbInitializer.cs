@@ -114,10 +114,12 @@ namespace Ghosts.Api.Infrastructure.Data
                         code       TEXT,
                         message    TEXT,
                         target     TEXT,
+                        timelineid UUID,
                         CONSTRAINT pk_history_errors PRIMARY KEY (id)
                     );
                     CREATE INDEX IF NOT EXISTS ix_history_errors_createdutc ON history_errors (createdutc);
-                    CREATE INDEX IF NOT EXISTS ix_history_errors_machineid ON history_errors (machineid);";
+                    CREATE INDEX IF NOT EXISTS ix_history_errors_machineid ON history_errors (machineid);
+                    ALTER TABLE history_errors ADD COLUMN IF NOT EXISTS timelineid UUID;";
                 await createCmd.ExecuteNonQueryAsync();
             }
             catch (Exception ex)
