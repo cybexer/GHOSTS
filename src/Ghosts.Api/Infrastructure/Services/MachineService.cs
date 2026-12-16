@@ -30,7 +30,7 @@ namespace Ghosts.Api.Infrastructure.Services
         Task<List<HistoryTimeline>> GetActivity(Guid id, int skip, int take, CancellationToken ct);
         Task AddActivity(Guid id, HistoryTimeline historyTimeline, CancellationToken ct);
         Task<List<HandlerActivity>> GetHandlerActivity(int hours, int bucketMinutes, CancellationToken ct);
-        Task<List<HistoryError>> GetErrors(Guid id, int skip, int take, CancellationToken ct);
+        Task<List<HistoryError>> GetErrors(Guid id, int skip, int take, Guid? timelineId, CancellationToken ct);
         Task<List<MachineErrorSummary>> GetErrorSummary(int minutes, CancellationToken ct);
     }
 
@@ -385,12 +385,16 @@ namespace Ghosts.Api.Infrastructure.Services
                 .ToList();
         }
 
-        public async Task<List<HistoryError>> GetErrors(Guid id, int skip, int take, CancellationToken ct)
+        public async Task<List<HistoryError>> GetErrors(Guid id, int skip, int take, Guid? timelineId, CancellationToken ct)
         {
             if (take < 1)
                 take = 25;
 
-            return await _context.HistoryErrors.Where(o => o.MachineId == id)
+            var errors = _context.HistoryErrors.Where(o => o.MachineId == id);
+            if (timelineId.HasValue)
+                errors = errors.Where(o => o.TimelineId == timelineId);
+
+            return await errors
                 .OrderByDescending(o => o.CreatedUtc).Skip(skip).Take(take).ToListAsync(ct);
         }
 

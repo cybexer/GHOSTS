@@ -198,6 +198,7 @@ namespace Ghosts.Api.Infrastructure.Data
 
             modelBuilder.Entity<HistoryError>().HasIndex(o => new { o.CreatedUtc });
             modelBuilder.Entity<HistoryError>().HasIndex(o => new { o.MachineId });
+            modelBuilder.Entity<HistoryError>().HasIndex(o => new { o.TimelineId });
             modelBuilder.Entity<HistoryTimeline>().HasIndex(o => new { o.Tags });
 
             modelBuilder.Entity<MachineUpdate>().HasIndex(o => new { o.CreatedUtc });

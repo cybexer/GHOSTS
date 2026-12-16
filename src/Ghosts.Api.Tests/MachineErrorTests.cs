@@ -46,9 +46,47 @@ public class MachineErrorTests
         Error(context, other, "Rdp", "WrongPassword", "other", Now);
         await context.SaveChangesAsync();
 
-        var result = await Service(context).GetErrors(machine, 0, 25, default);
+        var result = await Service(context).GetErrors(machine, 0, 25, null, default);
 
         Assert.Equal(["newer", "older"], result.Select(o => o.Message));
+    }
+
+    [Fact]
+    public async Task Errors_with_a_timeline_lists_only_that_timeline_newest_first()
+    {
+        await using var context = TestDb.New("machine-errors");
+        var machine = Machine(context, StatusType.Active);
+        var run = Guid.NewGuid();
+        Error(context, machine, "Ssh", "CredentialsMissing", "run older", Now.AddMinutes(-10), run);
+        Error(context, machine, "Ssh", "CredentialsMissing", "run newer", Now.AddMinutes(-2), run);
+        Error(context, machine, "Rdp", "WrongPassword", "base", Now.AddMinutes(-1), Guid.NewGuid());
+        Error(context, machine, "Rdp", "WrongPassword", "no timeline", Now);
+        await context.SaveChangesAsync();
+
+        var filtered = await Service(context).GetErrors(machine, 0, 25, run, default);
+        var all = await Service(context).GetErrors(machine, 0, 25, null, default);
+
+        Assert.Equal(["run newer", "run older"], filtered.Select(o => o.Message));
+        Assert.Equal(["no timeline", "base", "run newer", "run older"], all.Select(o => o.Message));
+    }
+
+    [Fact]
+    public async Task Errors_with_a_timeline_finds_its_error_behind_more_than_take_newer_errors()
+    {
+        await using var context = TestDb.New("machine-errors");
+        var machine = Machine(context, StatusType.Active);
+        var run = Guid.NewGuid();
+        var noisy = Guid.NewGuid();
+        Error(context, machine, "Ssh", "CredentialsMissing", "run", Now.AddMinutes(-60), run);
+        for (var i = 0; i < 10; i++)
+            Error(context, machine, "Rdp", "WrongPassword", "noise", Now.AddMinutes(-i), noisy);
+        await context.SaveChangesAsync();
+
+        var unfiltered = await Service(context).GetErrors(machine, 0, 5, null, default);
+        var filtered = await Service(context).GetErrors(machine, 0, 5, run, default);
+
+        Assert.DoesNotContain(unfiltered, o => o.TimelineId == run);
+        Assert.Equal(["run"], filtered.Select(o => o.Message));
     }
 
     private static MachineService Service(ApplicationDbContext context)
@@ -64,6 +102,6 @@ public class MachineErrorTests
         return machine.Id;
     }
 
-    private static void Error(ApplicationDbContext context, Guid machineId, string handler, string code, string message, DateTime createdUtc) =>
-        context.HistoryErrors.Add(new HistoryError { MachineId = machineId, Handler = handler, Code = code, Message = message, CreatedUtc = createdUtc });
+    private static void Error(ApplicationDbContext context, Guid machineId, string handler, string code, string message, DateTime createdUtc, Guid? timelineId = null) =>
+        context.HistoryErrors.Add(new HistoryError { MachineId = machineId, Handler = handler, Code = code, Message = message, CreatedUtc = createdUtc, TimelineId = timelineId });
 }

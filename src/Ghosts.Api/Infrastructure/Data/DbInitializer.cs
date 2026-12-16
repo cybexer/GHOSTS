@@ -119,7 +119,8 @@ namespace Ghosts.Api.Infrastructure.Data
                     );
                     CREATE INDEX IF NOT EXISTS ix_history_errors_createdutc ON history_errors (createdutc);
                     CREATE INDEX IF NOT EXISTS ix_history_errors_machineid ON history_errors (machineid);
-                    ALTER TABLE history_errors ADD COLUMN IF NOT EXISTS timelineid UUID;";
+                    ALTER TABLE history_errors ADD COLUMN IF NOT EXISTS timelineid UUID;
+                    CREATE INDEX IF NOT EXISTS ix_history_errors_timelineid ON history_errors (timelineid);";
                 await createCmd.ExecuteNonQueryAsync();
             }
             catch (Exception ex)

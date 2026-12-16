@@ -162,15 +162,16 @@ namespace Ghosts.Api.Controllers.Api
         /// <param name="id">The machine to get errors for</param>
         /// <param name="skip">How many records to skip for pagination</param>
         /// <param name="take">How many records to return</param>
+        /// <param name="timelineId">Only return errors from this timeline, when given</param>
         /// <param name="ct">Cancellation Token</param>
         [SwaggerOperation("MachinesGetErrorsById")]
         [Permission(Permission.ViewMachines)]
         [HttpGet("{id:guid}/errors")]
-        public async Task<IActionResult> Errors([FromRoute] Guid id, int skip, int take, CancellationToken ct)
+        public async Task<IActionResult> Errors([FromRoute] Guid id, int skip, int take, [FromQuery] Guid? timelineId, CancellationToken ct)
         {
             if (id == Guid.Empty) return BadRequest();
 
-            return Ok(await _service.GetErrors(id, skip, take, ct));
+            return Ok(await _service.GetErrors(id, skip, take, timelineId, ct));
         }
 
         /// <summary>
