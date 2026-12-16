@@ -32,7 +32,7 @@ public class Azure(Timeline timeline, TimelineHandler handler, CancellationToken
                         if (!string.IsNullOrEmpty(cmd))
                         {
                             cmd = BuildHandlerArgVariables.ReplaceCommandVariables(cmd, handlerArgs);
-                            ProcessCommand(cmd);
+                            ProcessCommand(cmd, timelineEvent.TrackableId);
                         }
                     }
 
@@ -46,7 +46,7 @@ public class Azure(Timeline timeline, TimelineHandler handler, CancellationToken
         return Task.CompletedTask;
     }
 
-    private void ProcessCommand(string rawCommand)
+    private void ProcessCommand(string rawCommand, string trackable)
     {
         this.Command = rawCommand;
 
@@ -68,6 +68,7 @@ public class Azure(Timeline timeline, TimelineHandler handler, CancellationToken
             var started = DateTime.UtcNow;
             p.Start();
 
+            this.Result = ""; // report this command's output, not every earlier one's too
             while (!p.StandardOutput.EndOfStream)
             {
                 this.Result += p.StandardOutput.ReadToEnd();
@@ -84,7 +85,7 @@ public class Azure(Timeline timeline, TimelineHandler handler, CancellationToken
                 _log.Error($"{err} on {this.Command}");
             }
 
-            Report(new ReportItem { Handler = nameof(HandlerType.Azure), Command = this.Command, Result = this.Result, StartedUtc = started, ProcessId = p.Id });
+            Report(new ReportItem { Handler = nameof(HandlerType.Azure), Command = this.Command, Trackable = trackable, Result = this.Result, StartedUtc = started, ProcessId = p.Id });
         }
         catch (Exception exc)
         {

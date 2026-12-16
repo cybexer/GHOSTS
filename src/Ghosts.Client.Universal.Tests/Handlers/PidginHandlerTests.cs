@@ -100,75 +100,16 @@ public class PidginHandlerTests
     }
 
     [Fact]
-    public void Pidgin_Run_WithNoXmppConfig_WaitsBeforeRetrying_UntilCancelled()
+    public void Pidgin_Run_WithNoXmppConfig_CompletesGracefully()
     {
-        // Missing configuration must not make a looping handler spin: RunOnce waits FailureDelay before returning
-        AssertWaitsUntilCancelled(CreateHandler(new Dictionary<string, object>()));
-    }
-
-    [Fact]
-    public void Pidgin_Run_WithNoTargets_WaitsBeforeRetrying_UntilCancelled()
-    {
-        var handler = CreateHandler();
-        handler.TimeLineEvents[0].CommandArgs = new List<object>();
-
-        AssertWaitsUntilCancelled(handler);
-    }
-
-    private static void AssertWaitsUntilCancelled(TimelineHandler handler)
-    {
+        // With no XMPP config, the handler should log an error and return without throwing
+        var timeline = CreateTimeline();
+        var handler = CreateHandler(new Dictionary<string, object>());
         var cts = new CancellationTokenSource();
 
-        var run = Task.Run(() => new Pidgin(CreateTimeline(), handler, cts.Token).Run());
+        var pidginHandler = new Pidgin(timeline, handler, cts.Token);
 
-        Assert.False(run.Wait(500), "RunOnce returned at once instead of waiting before the next try");
-        cts.Cancel();
-        Assert.True(run.Wait(5000), "RunOnce did not stop on cancellation");
-    }
-
-    // A server that rejects STARTTLS or the login must not count as a sent message.
-    [Theory]
-    [InlineData("false")]
-    [InlineData("true")]
-    public void Pidgin_Run_ReportsAnError_NotASentMessage_WhenTheServerRejects(string useTls)
-    {
-        var target = new MemoryTarget("pidgin-errors") { Layout = "${message}" };
-        var config = LogManager.Configuration ?? new LoggingConfiguration();
-        config.AddRuleForAllLevels(target, "TIMELINE");
-        LogManager.Configuration = config;
-
-        var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        var server = Task.Run(() =>
-        {
-            using var client = listener.AcceptTcpClient();
-            var stream = client.GetStream();
-            var buffer = new byte[4096];
-            int read;
-            while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
-            {
-                var request = Encoding.UTF8.GetString(buffer, 0, read);
-                var reply = request.Contains("<auth") || request.Contains("<starttls")
-                    ? "<failure/>"
-                    : "<stream:stream xmlns:stream='http://etherx.jabber.org/streams'>";
-                stream.Write(Encoding.UTF8.GetBytes(reply));
-            }
-        });
-
-        var jid = $"user-{Guid.NewGuid():N}@example.com";
-        var handler = CreateHandler();
-        handler.HandlerArgs["xmpp-server"] = "127.0.0.1";
-        handler.HandlerArgs["xmpp-port"] = ((IPEndPoint)listener.LocalEndpoint).Port.ToString();
-        handler.HandlerArgs["xmpp-use-tls"] = useTls;
-        handler.HandlerArgs["RepliesMax"] = "1";
-        handler.TimeLineEvents[0].CommandArgs = new List<object> { jid };
-
-        new Pidgin(CreateTimeline(), handler, CancellationToken.None).Run();
-        listener.Stop();
-        server.Wait(5000);
-
-        Assert.DoesNotContain(target.Logs, l => l.StartsWith("TIMELINE|") && l.Contains(jid));
-        Assert.Contains(target.Logs, l => l.StartsWith("ERROR|") && l.Contains(jid));
+        pidginHandler.Run(); // Should complete without exception
     }
 
     [Fact]
@@ -225,5 +166,129 @@ public class PidginHandlerTests
         Assert.Equal(2, timelineEvent.CommandArgs.Count);
         Assert.Contains("user1@example.com", timelineEvent.CommandArgs[0].ToString());
         Assert.Contains("user2@example.com", timelineEvent.CommandArgs[1].ToString());
+    }
+
+    // A server that rejects, hangs up on or does not answer STARTTLS, the login or the resource bind must not count as a sent message.
+    [Theory]
+    [InlineData("false", "<auth", "<failure/>", "WrongPassword")]
+    [InlineData("true", "<starttls", "<failure/>", "ConnectionFailed")]
+    [InlineData("false", "<auth", "", "ConnectionFailed")]
+    [InlineData("false", "<iq", null, "ConnectionFailed")] // no answer: the read times out after 5 s
+    [InlineData("false", "<iq", "<iq type='error' id='bind1'/>", "ConnectionFailed")]
+    [InlineData("false", "<iq", "<iq type=\"error\" id=\"bind1\"/>", "ConnectionFailed")]
+    public void Pidgin_Run_ReportsAnError_NotASentMessage_WhenTheServerRejects(string useTls, string rejectOn, string rejection, string code)
+    {
+        var log = TimelineLog();
+        var listener = StartXmppServer(rejectOn, rejection);
+        var jid = $"user-{Guid.NewGuid():N}@example.com";
+        var handler = CreateLocalHandler(((IPEndPoint)listener.LocalEndpoint).Port, jid);
+        handler.HandlerArgs["xmpp-use-tls"] = useTls;
+
+        new Pidgin(CreateTimeline(), handler, CancellationToken.None).Run();
+        listener.Stop();
+
+        Assert.DoesNotContain(log.Logs, l => l.StartsWith("TIMELINE|") && l.Contains(jid));
+        var line = Assert.Single(log.Logs, l => l.StartsWith("ERROR|") && l.Contains(jid));
+        Assert.Contains($"\"Code\":\"{code}\"", line);
+    }
+
+    [Fact]
+    public void Pidgin_Run_ReportsASentMessage_WhenTheServerAcceptsIt()
+    {
+        var log = TimelineLog();
+        var listener = StartXmppServer("none", "");
+        var jid = $"user-{Guid.NewGuid():N}@example.com";
+
+        new Pidgin(CreateTimeline(), CreateLocalHandler(((IPEndPoint)listener.LocalEndpoint).Port, jid), CancellationToken.None).Run();
+        listener.Stop();
+
+        Assert.Single(log.Logs, l => l.StartsWith("TIMELINE|") && l.Contains(jid));
+        Assert.DoesNotContain(log.Logs, l => l.StartsWith("ERROR|") && l.Contains(jid));
+    }
+
+    [Fact]
+    public void Pidgin_Run_ReportsAnError_WhenTheServerCannotBeReached()
+    {
+        var log = TimelineLog();
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop(); // nothing listens on the port now
+
+        var jid = $"user-{Guid.NewGuid():N}@example.com";
+        new Pidgin(CreateTimeline(), CreateLocalHandler(port, jid), CancellationToken.None).Run();
+
+        var line = Assert.Single(log.Logs, l => l.StartsWith("ERROR|") && l.Contains(jid));
+        Assert.Contains("\"Code\":\"ConnectionFailed\"", line);
+    }
+
+    [Fact]
+    public void Pidgin_Run_ReportsAnError_WhenTheXmppConfigIsMissing()
+    {
+        var log = TimelineLog();
+        var timeline = CreateTimeline();
+
+        new Pidgin(timeline, CreateHandler(new Dictionary<string, object>()), CancellationToken.None).Run();
+
+        Assert.Contains(log.Logs, l => l.StartsWith("ERROR|") && l.Contains(timeline.Id.ToString()) && l.Contains("Missing required XMPP configuration"));
+    }
+
+    [Fact]
+    public void Pidgin_Run_ReportsAnError_WhenTheRunFails()
+    {
+        var log = TimelineLog();
+        var timeline = CreateTimeline();
+        var handler = CreateHandler();
+        handler.TimeLineEvents[0].CommandArgs = new List<object> { null };
+
+        new Pidgin(timeline, handler, CancellationToken.None).Run();
+
+        Assert.Contains(log.Logs, l => l.StartsWith("ERROR|") && l.Contains(timeline.Id.ToString()) && l.Contains("\"Code\":\"HandlerCrashed\""));
+    }
+
+    // A one-connection XMPP server: answers the request containing rejectOn with rejection ("" hangs up, null stays silent), a login with
+    // success, a bind with a bound JID, and anything else with a stream header.
+    private static TcpListener StartXmppServer(string rejectOn, string rejection)
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        _ = Task.Run(() =>
+        {
+            using var client = listener.AcceptTcpClient();
+            var stream = client.GetStream();
+            var buffer = new byte[4096];
+            int read;
+            while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                var request = Encoding.UTF8.GetString(buffer, 0, read);
+                var reply = request.Contains(rejectOn) ? rejection
+                    : request.Contains("<auth") ? "<success xmlns='urn:ietf:params:xml:ns:xmpp-sasl'/>"
+                    : request.Contains("<iq") ? "<iq type='result' id='bind1'><bind xmlns='urn:ietf:params:xml:ns:xmpp-bind'><jid>testuser@example.com/r</jid></bind></iq>"
+                    : "<stream:stream xmlns:stream='http://etherx.jabber.org/streams'>";
+                if (reply == null) continue;
+                if (reply.Length == 0) break;
+                stream.Write(Encoding.UTF8.GetBytes(reply));
+            }
+        });
+        return listener;
+    }
+
+    private static TimelineHandler CreateLocalHandler(int port, string jid)
+    {
+        var handler = CreateHandler();
+        handler.HandlerArgs["xmpp-server"] = "127.0.0.1";
+        handler.HandlerArgs["xmpp-port"] = port.ToString();
+        handler.HandlerArgs["RepliesMax"] = "1";
+        handler.TimeLineEvents[0].CommandArgs = new List<object> { jid };
+        return handler;
+    }
+
+    private static MemoryTarget TimelineLog()
+    {
+        var target = new MemoryTarget($"pidgin-{Guid.NewGuid():N}") { Layout = "${message}" };
+        var config = LogManager.Configuration ?? new LoggingConfiguration();
+        config.AddRuleForAllLevels(target, "TIMELINE");
+        LogManager.Configuration = config;
+        return target;
     }
 }

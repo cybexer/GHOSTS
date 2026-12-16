@@ -82,6 +82,7 @@ public class AuthenticationTests
         { "GET", "/swagger/v9/swagger.json" },
         { "GET", "/swagger/index.html" },
         { "GET", "/api/me" },
+        { "GET", "/api/apps" },
         { "GET", "/api/auth/login?returnUrl=%2F" }
     };
 
@@ -137,7 +138,7 @@ public class AuthenticationTests
     [InlineData("Local", "POST", "/api/auth/password")]
     [InlineData("Keycloak", "GET", "/api/savedtimelines")]
     [InlineData("Keycloak", "GET", "/api/scenarios")]
-    [InlineData("Keycloak", "POST", "/api/hubs/scenarioBuilder/negotiate?negotiateVersion=1")]
+    [InlineData("Keycloak", "POST", "/api/hubs/execution/negotiate?negotiateVersion=1")]
     public async Task Protected_endpoints_refuse_a_caller_without_credentials(string mode, string method, string path)
     {
         using var api = new GhostsApi(mode == "Local" ? Local : Keycloak);

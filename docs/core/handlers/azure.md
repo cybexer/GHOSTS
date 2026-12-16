@@ -10,7 +10,7 @@ The Command is ignored; write `"az"` for readability. Each event:
 2. For each non-empty CommandArg, in order: fills in placeholders, then runs `az <CommandArg>`.
 3. Waits `DelayAfter`.
 
-Each command is reported to the server with its arguments and its standard output. Standard error is written to the client log as an error.
+Each command is reported to the server with its arguments and its standard output. The reported output accumulates: each report also contains the output of every earlier command in that handler. Standard error is written to the client log as an error.
 
 ## CommandArgs
 
@@ -52,7 +52,7 @@ Placeholders work only inside HandlerArg values, not directly in CommandArgs. Th
           "Command": "az",
           "CommandArgs": [
             "storage container create --name {container} --account-name {account} --auth-mode login",
-            "storage blob upload --file {local_file} --container-name {container} --name {blob_name} --account-name {account} --auth-mode login",
+            "storage blob upload --file \"{local_file}\" --container-name {container} --name {blob_name} --account-name {account} --auth-mode login",
             "storage blob list --container-name {container} --account-name {account} --auth-mode login",
             "storage container delete --name {container} --account-name {account} --auth-mode login"
           ],
@@ -67,6 +67,7 @@ Placeholders work only inside HandlerArg values, not directly in CommandArgs. Th
 
 ## Notes
 
+- HandlerArg values are inserted as they are and the command line is split at spaces, so put quotes around a value that can contain spaces, such as a file path (`\"{local_file}\"` in JSON).
 - `DelayBefore` and `DelayAfter` are milliseconds: a number, or `{"random": true, "min": ..., "max": ...}`. A string such as `"5000"` counts as 0. `delay-jitter` is not supported.
 - Commands run one after another, each waiting for the previous to finish, and there is no wait between them. A failing command does not stop the rest.
 - Nothing is added to the command line; TLS certificate checking follows the CLI's own configuration.

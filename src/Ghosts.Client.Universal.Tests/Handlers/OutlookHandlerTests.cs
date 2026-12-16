@@ -54,17 +54,16 @@ public class OutlookHandlerTests
     }
 
     [Fact]
-    public void Outlook_Run_WithNoSmtpHost_WaitsBeforeRetrying_UntilCancelled()
+    public void Outlook_Run_WithNoSmtpHost_CompletesWithoutThrowing()
     {
-        // Missing configuration must not make a looping handler spin: RunOnce waits FailureDelay before returning
+        var timeline = CreateTimeline();
         var handler = CreateHandler(new Dictionary<string, object>());
         var cts = new CancellationTokenSource();
 
-        var run = Task.Run(() => new Outlook(CreateTimeline(), handler, cts.Token).Run());
+        var outlookHandler = new Outlook(timeline, handler, cts.Token);
 
-        Assert.False(run.Wait(500), "RunOnce returned at once instead of waiting before the next try");
-        cts.Cancel();
-        Assert.True(run.Wait(5000), "RunOnce did not stop on cancellation");
+        // Without smtp-host, the handler logs an error and returns
+        outlookHandler.Run();
     }
 
     [Fact]
@@ -129,7 +128,7 @@ public class OutlookHandlerTests
         Assert.True(ex == null || ex is OperationCanceledException);
     }
 
-    // A failed send shows in ISA like a failed Word or PowerPoint run, not only in the workstation's app.log.
+    // A failed send reaches the server like a failed Word or PowerPoint run, not only in the workstation's app.log.
     [Fact]
     public void Outlook_Run_ReportsAFailedSendToTheServer()
     {
@@ -148,6 +147,46 @@ public class OutlookHandlerTests
         Assert.Contains("\"Message\":\"send: ", line);
     }
 
+    [Fact]
+    public void Outlook_Run_ReportsAFailedDownloadToTheServer()
+    {
+        var target = new MemoryTarget("outlook-download-errors") { Layout = "${message}" };
+        var config = LogManager.Configuration ?? new LoggingConfiguration();
+        config.AddRuleForAllLevels(target, "TIMELINE");
+        LogManager.Configuration = config;
+        var smtpHost = $"mail-{Guid.NewGuid():N}.example";
+        var handler = CreateHandler(new Dictionary<string, object> { ["smtp-host"] = smtpHost });
+        handler.TimeLineEvents[0].Command = "download";
+        handler.TimeLineEvents[0].CommandArgs = new List<object> { "Invoice", "", "*", Path.GetTempPath() };
+
+        new Outlook(CreateTimeline(), handler, CancellationToken.None).Run();
+
+        var line = Assert.Single(target.Logs, l => l.StartsWith("ERROR|") && l.Contains(smtpHost));
+        Assert.Contains("\"Handler\":\"Outlook\"", line);
+        Assert.Contains("\"Code\":\"ConnectionFailed\"", line);
+        Assert.Contains("\"Message\":\"download: ", line);
+    }
+
+    [Fact]
+    public void Outlook_Run_ReportsAFailedTargetedReadToTheServer()
+    {
+        var target = new MemoryTarget("outlook-read-errors") { Layout = "${message}" };
+        var config = LogManager.Configuration ?? new LoggingConfiguration();
+        config.AddRuleForAllLevels(target, "TIMELINE");
+        LogManager.Configuration = config;
+        var smtpHost = $"mail-{Guid.NewGuid():N}.example";
+        var handler = CreateHandler(new Dictionary<string, object> { ["smtp-host"] = smtpHost });
+        handler.TimeLineEvents[0].Command = "read";
+        handler.TimeLineEvents[0].CommandArgs = new List<object> { "Invoice", "boss@" };
+
+        new Outlook(CreateTimeline(), handler, CancellationToken.None).Run();
+
+        var line = Assert.Single(target.Logs, l => l.StartsWith("ERROR|") && l.Contains(smtpHost));
+        Assert.Contains("\"Handler\":\"Outlook\"", line);
+        Assert.Contains("\"Code\":\"ConnectionFailed\"", line);
+        Assert.Contains("\"Message\":\"read: ", line);
+    }
+
     [Theory]
     [InlineData("alice@example.com", "alice@example.com")]
     [InlineData("CurrentUser", "alice")]
@@ -164,6 +203,17 @@ public class OutlookHandlerTests
     {
         Assert.Equal("alice", Outlook.ReplySender(new List<object>(), "alice"));
         Assert.Equal("alice", Outlook.ReplySender(null, "alice"));
+    }
+
+    [Theory]
+    [InlineData("read", "imap.example", "smtp.example", "imap.example")]
+    [InlineData("READ", "imap.example", "smtp.example", "imap.example")]
+    [InlineData("reply", "imap.example", "smtp.example", "imap.example, smtp.example")]
+    [InlineData("reply", "mail.example", "mail.example", "mail.example")]
+    [InlineData("send", "imap.example", "smtp.example", "smtp.example")]
+    public void ErrorTarget_NamesTheServerTheCommandTalksTo(string command, string imapHost, string smtpHost, string expected)
+    {
+        Assert.Equal(expected, Outlook.ErrorTarget(command, smtpHost, imapHost));
     }
 
     private static MessageSummary Summary(uint uid, string subject, string from) =>
@@ -280,6 +330,24 @@ public class OutlookHandlerTests
     }
 
     [Fact]
+    public void SavePath_DoesNotUseTheNameOfAnExistingFolder()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(folder, "invoice.pdf"));
+
+        Assert.Equal(Path.Combine(folder, "invoice (1).pdf"), Outlook.SavePath(folder, "invoice.pdf"));
+    }
+
+    [Fact]
+    public void OpenStartInfo_StartsTheFileWithItsDefaultProgram()
+    {
+        var info = Outlook.OpenStartInfo("/tmp/invoice.docx");
+
+        Assert.Equal("/tmp/invoice.docx", info.FileName);
+        Assert.True(info.UseShellExecute);
+    }
+
+    [Fact]
     public void SavePath_ExpandsEnvironmentVariablesInTheFolder()
     {
         var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
@@ -287,26 +355,6 @@ public class OutlookHandlerTests
 
         Assert.Equal(Path.Combine(root, "Downloads", "a.txt"), Outlook.SavePath("%GHOSTS_TEST_DIR%/Downloads", "a.txt"));
         Assert.Equal(Path.Combine(root, "Downloads", "a.txt"), Outlook.SavePath("$GHOSTS_TEST_DIR/Downloads", "a.txt"));
-    }
-
-    [Fact]
-    public void Outlook_Run_ReportsAFailedDownloadToTheServer()
-    {
-        var target = new MemoryTarget("outlook-download-errors") { Layout = "${message}" };
-        var config = LogManager.Configuration ?? new LoggingConfiguration();
-        config.AddRuleForAllLevels(target, "TIMELINE");
-        LogManager.Configuration = config;
-        var smtpHost = $"mail-{Guid.NewGuid():N}.example";
-        var handler = CreateHandler(new Dictionary<string, object> { ["smtp-host"] = smtpHost });
-        handler.TimeLineEvents[0].Command = "download";
-        handler.TimeLineEvents[0].CommandArgs = new List<object> { "Invoice", "", "*", Path.GetTempPath() };
-
-        new Outlook(CreateTimeline(), handler, CancellationToken.None).Run();
-
-        var line = Assert.Single(target.Logs, l => l.StartsWith("ERROR|") && l.Contains(smtpHost));
-        Assert.Contains("\"Handler\":\"Outlook\"", line);
-        Assert.Contains("\"Code\":\"ConnectionFailed\"", line);
-        Assert.Contains("\"Message\":\"download: ", line);
     }
 
     [Theory]
@@ -376,25 +424,5 @@ public class OutlookHandlerTests
         var inbox = Inbox([4], Summary(4, "Lunch", "boss@example.com"));
 
         await Assert.ThrowsAsync<FileNotFoundException>(() => Outlook.PickUid(inbox.Object, "Invoice", "", CancellationToken.None));
-    }
-
-    [Fact]
-    public void Outlook_Run_ReportsAFailedTargetedReadToTheServer()
-    {
-        var target = new MemoryTarget("outlook-read-errors") { Layout = "${message}" };
-        var config = LogManager.Configuration ?? new LoggingConfiguration();
-        config.AddRuleForAllLevels(target, "TIMELINE");
-        LogManager.Configuration = config;
-        var smtpHost = $"mail-{Guid.NewGuid():N}.example";
-        var handler = CreateHandler(new Dictionary<string, object> { ["smtp-host"] = smtpHost });
-        handler.TimeLineEvents[0].Command = "read";
-        handler.TimeLineEvents[0].CommandArgs = new List<object> { "Invoice", "boss@" };
-
-        new Outlook(CreateTimeline(), handler, CancellationToken.None).Run();
-
-        var line = Assert.Single(target.Logs, l => l.StartsWith("ERROR|") && l.Contains(smtpHost));
-        Assert.Contains("\"Handler\":\"Outlook\"", line);
-        Assert.Contains("\"Code\":\"ConnectionFailed\"", line);
-        Assert.Contains("\"Message\":\"read: ", line);
     }
 }

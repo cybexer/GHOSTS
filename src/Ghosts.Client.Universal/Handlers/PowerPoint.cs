@@ -18,8 +18,6 @@ namespace Ghosts.Client.Universal.Handlers;
 public class PowerPoint(Timeline entireTimeline, TimelineHandler timelineHandler, CancellationToken cancellationToken)
     : BaseHandler(entireTimeline, timelineHandler, cancellationToken)
 {
-    internal const int PdfFormat = 32; // ppSaveAsPDF
-
     protected override Task RunOnce()
     {
         if (!OperatingSystem.IsWindows())
@@ -204,7 +202,7 @@ public class PowerPoint(Timeline entireTimeline, TimelineHandler timelineHandler
                     if (string.IsNullOrEmpty(document.Path))
                     {
                         document.SaveAs(path);
-                        //FileListing.Add(path, handler.HandlerType);
+                        FileListing.Add(path, handler.HandlerType, Token);
                         _log.Trace($"{handler.HandlerType} saving new file: {path}");
                     }
                     else
@@ -229,7 +227,7 @@ public class PowerPoint(Timeline entireTimeline, TimelineHandler timelineHandler
                         var outputFileName = timelineEvent.CommandArgs.Contains("pdf-vary-filenames")
                             ? $"{defaultSaveDirectory}\\{RandomFilename.Generate()}.pdf"
                             : path.Replace(".pptx", ".pdf");
-                        object fileFormat = PdfFormat;
+                        object fileFormat = 32; //PpSaveAsFileType.ppSaveAsPDF;
 
                         document.SaveAs(outputFileName, fileFormat, -1); //embedFonts = -1
                         // end save as pdf
@@ -242,7 +240,7 @@ public class PowerPoint(Timeline entireTimeline, TimelineHandler timelineHandler
                             Trackable = timelineEvent.TrackableId,
                             StartedUtc = started
                         });
-                        //FileListing.Add(outputFileName, handler.HandlerType);
+                        FileListing.Add(outputFileName, handler.HandlerType, Token);
                     }
 
                     if (_random.Next(100) < 50)
@@ -254,7 +252,6 @@ public class PowerPoint(Timeline entireTimeline, TimelineHandler timelineHandler
                         _log.Trace($"Sleep after for {timelineEvent.DelayAfterActual}");
                         if (Token.WaitHandle.WaitOne(timelineEvent.DelayAfterActual.GetSafeSleepTime(writeSleep))) Token.ThrowIfCancellationRequested();
                     }
-
                 }
                 catch (Exception e)
                 {

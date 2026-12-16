@@ -22,7 +22,7 @@ A CommandArg without `|` ends the cycle at once, without its delays. There are n
 
 What a session does:
 
-- **Windows:** starts `mstsc /v:<target>`. When a credential prompt appears, it types the password; if a `username` is given that differs from the logged-in user, it chooses "use a different account" and types username and password too (or runs `custom-login` instead). If no session window appears within 15 seconds, it accepts an untrusted-certificate prompt. It then waits up to about 4 minutes for the session window. During the session it moves the mouse inside the window every `mouse-sleep-time` until `execution-time` has passed, then closes the window. The password is required; the username is optional.
+- **Windows:** starts `mstsc /v:<target>`. When a credential prompt appears, it types the password; if a `username` is given that differs from the logged-in user, it chooses "use a different account" and types username and password too (or runs `custom-login` instead). If no session window appears within 15 seconds, it reports a connection-failure dialog (for example a wrong password) as an error and ends the session; otherwise it accepts an untrusted-certificate prompt. It then waits up to about 4 minutes for the session window; if none appears, that is reported as an error. During the session it moves the mouse inside the window every `mouse-sleep-time` until `execution-time` has passed, then closes the window. The password is required; the username is optional.
 - **Linux:** runs `xfreerdp /v:<target> /u:<user> /p:<password> /cert:ignore`, or `rdesktop -u <user> -p <password> <target>` if xfreerdp is not installed, and keeps the session open for `execution-time`. No input is sent to the session. Username and password are both required. If the client exits early (for example on a wrong password), its output is reported as an error.
 
 ## HandlerArgs
@@ -30,7 +30,7 @@ What a session does:
 | Key | Type | Default | Effect |
 |---|---|---|---|
 | `CredentialsFile` | string (path) | none | JSON file with the credentials. |
-| `Credentials` | object | none | The same credentials inline. Wins over `CredentialsFile` when both are set. One of the two is required; without them an error is reported and the handler waits 1 minute before trying again. |
+| `Credentials` | object | none | The same credentials inline. Wins over `CredentialsFile` when both are set. One of the two is required; without them an error is reported and nothing runs (with `Loop` true the handler checks again every second). |
 | `execution-time` | integer (ms) | 20000 | How long a session stays open. Negative values become 20000. |
 | `mouse-sleep-time` | integer (ms) | 10000 | Interval between mouse moves (Windows) or between session checks (Linux). The session lasts until the sum of intervals reaches `execution-time`. Negative values become 10000. |
 | `execution-probability` | integer 0-100 | 100 | Chance that a cycle opens a session; a skipped cycle just waits `DelayAfter` once. Out-of-range values become 100. |
@@ -94,7 +94,7 @@ A `custom-login` value looks like `"#DELAY1000\n{TAB}{TAB}{ENTER}\n#DELAY1000\n#
 ## Notes
 
 - `DelayBefore` and `DelayAfter` are milliseconds: a number, or `{"random": true, "min": ..., "max": ...}`. A string such as `"5000"` counts as 0.
-- On Windows, keep `mouse-sleep-time` above 0: with 0 the session never ends. `delay-jitter` varies the mouse interval too.
+- On Windows, keep `mouse-sleep-time` above 0: with 0 the session never ends. `delay-jitter` does not vary the mouse interval on Windows.
 - On Windows the client reports every mouse move (handler name `RDP`); on Linux it reports once per completed session.
 - On Linux the password is passed on the command line, so other local users can see it in the process list.
 

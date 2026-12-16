@@ -12,6 +12,7 @@ using Ghosts.Client.Universal.Infrastructure;
 using Ghosts.Domain;
 using Ghosts.Domain.Code;
 using Ghosts.Domain.Messages.MesssagesForServer;
+using MailKit.Security;
 
 namespace Ghosts.Client.Universal.Handlers;
 
@@ -110,8 +111,8 @@ public class Pidgin(Timeline timeline, TimelineHandler handler, CancellationToke
             if (string.IsNullOrEmpty(xmppServer) || string.IsNullOrEmpty(xmppUsername) ||
                 string.IsNullOrEmpty(xmppPassword) || string.IsNullOrEmpty(xmppDomain))
             {
-                _log.Error("Pidgin:: Missing required XMPP configuration (xmpp-server, xmpp-username, xmpp-password, xmpp-domain).");
-                if (Token.WaitHandle.WaitOne(FailureDelay)) Token.ThrowIfCancellationRequested();
+                ReportError(Handler.HandlerType.ToString(), ErrorCode.HandlerCrashed, "Missing required XMPP configuration (xmpp-server, xmpp-username, xmpp-password, xmpp-domain)");
+                if (Handler.Loop && Token.WaitHandle.WaitOne(FailureDelay)) Token.ThrowIfCancellationRequested(); // with Loop, do not retry at once: the setting will not appear by itself
                 return Task.CompletedTask;
             }
 
@@ -126,7 +127,6 @@ public class Pidgin(Timeline timeline, TimelineHandler handler, CancellationToke
                 if (timelineEvent.CommandArgs == null || timelineEvent.CommandArgs.Count == 0)
                 {
                     _log.Trace("Pidgin:: No CommandArgs (target JIDs) specified, skipping event.");
-                    if (Token.WaitHandle.WaitOne(FailureDelay)) Token.ThrowIfCancellationRequested();
                     continue;
                 }
 
@@ -176,6 +176,7 @@ public class Pidgin(Timeline timeline, TimelineHandler handler, CancellationToke
         catch (Exception e)
         {
             _log.Error(e);
+            ReportError(Handler.HandlerType.ToString(), ErrorClassifier.FromException(e, ErrorCode.HandlerCrashed), e.Message);
         }
 
         return Task.CompletedTask;
@@ -223,9 +224,15 @@ public class Pidgin(Timeline timeline, TimelineHandler handler, CancellationToke
         WriteToStream(stream, authStanza);
         var authResponse = ReadFromStream(stream);
 
+        if (authResponse.Length == 0)
+        {
+            // ReadFromStream returns nothing on a closed connection or a timeout: that is no login rejection
+            throw new IOException("No response from server to the login");
+        }
+
         if (!authResponse.Contains("<success", StringComparison.OrdinalIgnoreCase))
         {
-            throw new IOException("SASL authentication failed");
+            throw new AuthenticationException("SASL authentication failed");
         }
 
         // Re-open stream after auth
@@ -235,7 +242,13 @@ public class Pidgin(Timeline timeline, TimelineHandler handler, CancellationToke
         // Bind resource
         var bindStanza = "<iq type='set' id='bind1'><bind xmlns='urn:ietf:params:xml:ns:xmpp-bind'/></iq>";
         WriteToStream(stream, bindStanza);
-        ReadFromStream(stream);
+        var bindResponse = ReadFromStream(stream);
+
+        // Without a bound resource the server drops the message, so it must not be reported as sent
+        if (bindResponse.Length == 0 || bindResponse.Contains("type='error'") || bindResponse.Contains("type=\"error\""))
+        {
+            throw new IOException("Server closed the connection or rejected the resource bind");
+        }
 
         // Send message
         var escapedBody = System.Security.SecurityElement.Escape(body);

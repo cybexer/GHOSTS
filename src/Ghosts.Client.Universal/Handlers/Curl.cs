@@ -38,6 +38,8 @@ public class Curl(Timeline entireTimeline, TimelineHandler timelineHandler, Canc
             int.TryParse(v3.ToString(), out _depthMax);
         }
 
+        if (_depthMax < _depthMin) _depthMax = _depthMin; // Random.Next(min, max) throws when max < min
+
         _currentUserAgent = UserAgentManager.Get();
 
         _log.Trace($"Spawning Curl with stickiness {_stickiness}/{_depthMin}/{_depthMax}...");
@@ -79,11 +81,13 @@ public class Curl(Timeline entireTimeline, TimelineHandler timelineHandler, Canc
             switch (timelineEvent.Command)
             {
                 default:
-                    ProcessCommand(timelineEvent.Command);
+                    ProcessCommand(timelineEvent.Command, timelineEvent.TrackableId);
+                    DeepBrowse(timelineEvent.TrackableId);
 
                     foreach (var cmd in timelineEvent.CommandArgs.Where(cmd => !string.IsNullOrEmpty(cmd.ToString())))
                     {
-                        ProcessCommand(cmd.ToString());
+                        ProcessCommand(cmd.ToString(), timelineEvent.TrackableId);
+                        DeepBrowse(timelineEvent.TrackableId);
                     }
 
                     break;
@@ -96,8 +100,10 @@ public class Curl(Timeline entireTimeline, TimelineHandler timelineHandler, Canc
         }
     }
 
-    private void ProcessCommand(string command, bool deepBrowse = true)
+    private void ProcessCommand(string command, string trackable, bool followedLink = false)
     {
+        Result = ""; // DeepBrowse picks its next link from the page just fetched
+        _currentHost = null; // a command that is not a bare URL (e.g. "-s http://x/") gives DeepBrowse no site
         try
         {
             var escapedArgs = command; //.Replace("\"", "\\\"");
@@ -105,7 +111,7 @@ public class Curl(Timeline entireTimeline, TimelineHandler timelineHandler, Canc
             try
             {
                 var uri = new Uri(escapedArgs);
-                _currentHost = uri.GetLeftPart(UriPartial.Authority);
+                _currentHost = $"{uri.Scheme}://{uri.Authority}";
             }
             catch (Exception e)
             {
@@ -113,14 +119,17 @@ public class Curl(Timeline entireTimeline, TimelineHandler timelineHandler, Canc
                 {
                     throw;
                 }
-                _currentHost = null; // not a bare URL: no base to follow links from
                 _log.Debug(e);
             }
 
-            if (!escapedArgs.Contains("--user-agent ") && !escapedArgs.Contains("-A"))
+            // a followed URL can hold "-A" (as "%41" unescapes to "A"), and it never sets a user agent itself
+            if (followedLink || (!escapedArgs.Contains("--user-agent ") && !escapedArgs.Contains("-A")))
             {
                 escapedArgs += $" -A \"{_currentUserAgent}\"";
             }
+
+            // a link from a fetched page: its escaped URL is one argument, and [] {} in it are not curl globs
+            if (followedLink) escapedArgs = $"--globoff {escapedArgs}";
 
             Console.WriteLine($"curl {escapedArgs}");
 
@@ -144,8 +153,7 @@ public class Curl(Timeline entireTimeline, TimelineHandler timelineHandler, Canc
                 Result += p.StandardOutput.ReadToEnd();
             }
 
-            Report(new ReportItem { Handler = HandlerType.Curl.ToString(), Command = escapedArgs, Result = Result, StartedUtc = started, ProcessId = p.Id });
-            if (deepBrowse) DeepBrowse();
+            Report(new ReportItem { Handler = HandlerType.Curl.ToString(), Command = escapedArgs, Trackable = trackable, Result = Result, StartedUtc = started, ProcessId = p.Id });
         }
         catch (Exception e)
         {
@@ -160,9 +168,9 @@ public class Curl(Timeline entireTimeline, TimelineHandler timelineHandler, Canc
     /// <summary>
     /// continued browse on this site...
     /// </summary>
-    private void DeepBrowse()
+    private void DeepBrowse(string trackable)
     {
-        if (_stickiness <= 0 || _currentHost == null) return;
+        if (_stickiness <= 0 || _currentHost == null) return; // no URL fetched yet, so no site to stay on
         var random = new Random();
         if (random.Next(100) >= _stickiness) return;
 
@@ -183,7 +191,7 @@ public class Curl(Timeline entireTimeline, TimelineHandler timelineHandler, Canc
                 }
 
                 var linkManager = new LinkManager(0);
-                linkManager.SetCurrent(new Uri(_currentHost));
+                linkManager.SetCurrent(new Uri(_currentHost)); // Choose() compares each link with this site
                 foreach (var node in nodes)
                 {
                     if (!node.HasAttributes
@@ -199,7 +207,7 @@ public class Curl(Timeline entireTimeline, TimelineHandler timelineHandler, Canc
                     {
                         linkManager.AddLink(new Uri(node.Attributes["href"].Value.ToLowerInvariant()), 1);
                     }
-                    // relative links - prefix the scheme and host
+                    // relative links - prefix the scheme, host and port
                     else
                     {
                         linkManager.AddLink(new Uri($"{_currentHost}{node.Attributes["href"].Value.ToLowerInvariant()}"), 2);
@@ -212,12 +220,11 @@ public class Curl(Timeline entireTimeline, TimelineHandler timelineHandler, Canc
                     return;
                 }
 
-                var href = link.Url.ToString();
+                var href = link.Url.AbsoluteUri; // ToString() unescapes, so "%20-o%20file" would become curl arguments
 
                 if (!string.IsNullOrEmpty(href))
                 {
-                    Result = "";
-                    ProcessCommand(href, false);
+                    ProcessCommand(href, trackable, followedLink: true);
                 }
             }
             catch (Exception e)

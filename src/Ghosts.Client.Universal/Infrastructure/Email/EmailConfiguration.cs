@@ -95,7 +95,9 @@ public class EmailConfiguration
             Id = emailContent.Id;
             Body = emailContent.Body;
 
-            Body += GetFooter();
+            var footer = GetFooter(From, Id);
+            if (footer.Length > 0)
+                Body += "\n\n" + footer;
         }
 
         BodyType = EmailBodyType.PlainText;
@@ -123,16 +125,78 @@ public class EmailConfiguration
         }
     }
 
-    private string GetFooter()
+    internal static string GetFooter(string from, Guid id)
     {
         if (!File.Exists(ApplicationDetails.ConfigurationFiles.EmailsFooter))
             return string.Empty;
 
+        var user = _currentUser.Value;
         return File.ReadAllText(ApplicationDetails.ConfigurationFiles.EmailsFooter)
-            .Replace("{{from}}", From)
+            .Replace("{{from}}", from.Equals("CurrentUser", StringComparison.OrdinalIgnoreCase) ? _currentUserName.Value : from)
             .Replace("{{now}}", DateTime.Now.ToString())
-            .Replace("{{id}}", Id.ToString());
+            .Replace("{{id}}", id.ToString())
+            .Replace("{{email}}", user.Email)
+            .Replace("{{samaccountname}}", user.SamAccountName)
+            .Replace("{{firstname}}", user.FirstName)
+            .Replace("{{lastname}}", user.LastName)
+            .Replace("{{name}}", user.Name);
     }
+
+    private record CurrentUser(string Email, string SamAccountName, string FirstName, string LastName, string Name);
+
+    private static readonly Lazy<CurrentUser> _currentUser = new(GetCurrentUser);
+
+    // The signed-in user's directory entry on Windows; elsewhere, or if the lookup fails, only the login name is known.
+    private static CurrentUser GetCurrentUser()
+    {
+#if WINDOWS_BUILD
+        try
+        {
+            using var user = System.DirectoryServices.AccountManagement.UserPrincipal.Current;
+            return new CurrentUser(user.EmailAddress ?? "", user.SamAccountName ?? "", user.GivenName ?? "", user.Surname ?? "", user.Name ?? "");
+        }
+        catch (Exception e)
+        {
+            _log.Debug($"Can't read the current user principal: {e.Message}");
+        }
+#endif
+        return new CurrentUser("", Environment.UserName, "", "", Environment.UserName);
+    }
+
+    private static readonly Lazy<string> _currentUserName = new(GetCurrentUserName);
+
+    // The signed-in user's full name: AD display name on Windows, GECOS (SSSD) on Linux; else the login name.
+    private static string GetCurrentUserName()
+    {
+        try
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                var size = 256u;
+                var name = new System.Text.StringBuilder((int)size);
+                if (GetUserNameEx(NameDisplay, name, ref size) && name.Length > 0)
+                    return name.ToString();
+            }
+            else
+            {
+                using var getent = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("getent", $"passwd {Environment.UserName}") { RedirectStandardOutput = true });
+                var gecos = getent!.StandardOutput.ReadToEnd().Split(':').ElementAtOrDefault(4)?.Split(',')[0].Trim();
+                getent.WaitForExit();
+                if (!string.IsNullOrEmpty(gecos))
+                    return gecos;
+            }
+        }
+        catch (Exception e)
+        {
+            _log.Debug($"Can't read the current user's display name: {e.Message}");
+        }
+        return Environment.UserName;
+    }
+
+    private const int NameDisplay = 3;
+
+    [System.Runtime.InteropServices.DllImport("secur32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern bool GetUserNameEx(int nameFormat, System.Text.StringBuilder name, ref uint size);
 
     public override string ToString()
     {
@@ -145,7 +209,7 @@ public class EmailConfiguration
         if (string.IsNullOrEmpty(raw)) return list;
 
         var rnd = new Random();
-        var numberOfRecipients = rnd.Next(min, max);
+        var numberOfRecipients = rnd.Next(min, max + 1);
 
         if (numberOfRecipients < 1)
             return list;

@@ -37,16 +37,16 @@ public class Print(Timeline entireTimeline, TimelineHandler timelineHandler, Can
         return Task.CompletedTask;
     }
 
-    internal static ProcessStartInfo PrintStartInfo(string fileName)
+    // A verb such as print needs the Windows shell; .NET ignores it otherwise. There is no print verb elsewhere,
+    // so off Windows the file is still started without the shell (which fails for a document) rather than opened.
+    internal static ProcessStartInfo PrintStartInfo(string fileName) => new()
     {
-        var info = new ProcessStartInfo();
-        info.Verb = "print";
-        info.UseShellExecute = true;
-        info.FileName = fileName;
-        info.CreateNoWindow = true;
-        info.WindowStyle = ProcessWindowStyle.Hidden;
-        return info;
-    }
+        Verb = "print",
+        UseShellExecute = OperatingSystem.IsWindows(),
+        FileName = fileName,
+        CreateNoWindow = true,
+        WindowStyle = ProcessWindowStyle.Hidden
+    };
 
     public void ProcessCommand(TimelineHandler handler, TimelineEvent timelineEvent, string command)
     {
@@ -59,8 +59,8 @@ public class Print(Timeline entireTimeline, TimelineHandler timelineHandler, Can
                 var process = new Process();
                 process.StartInfo = PrintStartInfo(fileToPrint.ToString());
                 var started = DateTime.UtcNow;
-                process.Start();
-                var processId = process.Id;
+                // the shell can hand the file to a program that is already running, so no process is started
+                int? processId = process.Start() ? process.Id : null;
 
                 try
                 {

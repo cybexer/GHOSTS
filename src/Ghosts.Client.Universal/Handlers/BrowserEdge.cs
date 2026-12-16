@@ -24,8 +24,9 @@ namespace Ghosts.Client.Universal.Handlers;
         protected override Task RunOnce()
         {
             BrowserType = HandlerType.BrowserEdge;
-            var started = false;
+            PrepareNewBrowser();
             var failed = false;
+            var started = false;
             try
             {
                 using (Driver = GetDriver(this.Handler, out var processId))
@@ -51,7 +52,7 @@ namespace Ghosts.Client.Universal.Handlers;
 
                     if (this.Handler.Loop)
                     {
-                        while (true)
+                        while (!Restart)
                         {
                             if (Driver.CurrentWindowHandle == null)
                             {
@@ -177,7 +178,7 @@ namespace Ghosts.Client.Universal.Handlers;
 
                 if (handler.HandlerArgs.ContainsKeyWithOption("blockimages", "true"))
                 {
-                    options.AddUserProfilePreference("profile.managed_default_content_settings.images", 2);
+                    options.AddUserProfilePreference("profile.managed_default_content_settings.images", 2); // a profile pref: Local State does not hold content settings
                 }
 
                 if (handler.HandlerArgs.ContainsKeyWithOption("blockflash", "true"))
@@ -187,7 +188,7 @@ namespace Ghosts.Client.Universal.Handlers;
 
                 if (handler.HandlerArgs.ContainsKeyWithOption("blockscripts", "true"))
                 {
-                    options.AddUserProfilePreference("profile.managed_default_content_settings.javascript", 2);
+                    options.AddUserProfilePreference("profile.managed_default_content_settings.javascript", 2); // 2 blocks, 1 allows
                 }
 
                 if (handler.HandlerArgs.ContainsKey("ua-string"))
@@ -201,7 +202,7 @@ namespace Ghosts.Client.Universal.Handlers;
                             options.AddArgument($"--user-agent={UserAgentManager.GetBrowserSpecific("edge")}");
                             break;
                         default:
-                            options.AddArgument($"--user-agent={handler.HandlerArgs["ua-string"]}");
+                            options.AddArgument($"--user-agent={handler.HandlerArgs["ua-string"].ToString() ?? string.Empty}");
                             break;
                     }
                 }
@@ -241,13 +242,13 @@ namespace Ghosts.Client.Universal.Handlers;
             options.AddUserProfilePreference("safebrowsing.enabled", true);
             options.AddArguments("--safebrowsing-disable-download-protection");
             options.AddArguments("--safebrowsing-disable-extension-blacklist");
-
             return options;
         }
 
         internal static IWebDriver GetDriver(TimelineHandler handler, out int? processId)
         {
             var options = GetOptions(handler);
+
             
             EdgeDriver driver;
             EdgeDriverService service = null;

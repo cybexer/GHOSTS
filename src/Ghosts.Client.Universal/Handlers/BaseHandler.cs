@@ -1,7 +1,7 @@
 ﻿// Copyright 2017 Carnegie Mellon University. All Rights Reserved. See LICENSE.md file for terms.
 
 using System;
-using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Ghosts.Domain;
@@ -24,7 +24,7 @@ public abstract class BaseHandler : IHandler
     private static readonly Logger _timelineLog = LogManager.GetLogger("TIMELINE");
     internal static readonly Logger _log = LogManager.GetCurrentClassLogger();
     internal static readonly Random _random = new();
-    private static readonly ConcurrentDictionary<string, DateTime> _lastErrorSent = new();
+    private static readonly Dictionary<string, DateTime> _lastErrorSent = new();
     internal static readonly TimeSpan ErrorThrottle = TimeSpan.FromMinutes(5);
     internal static readonly AsyncLocal<Guid> CurrentTimelineId = new();
 
@@ -57,6 +57,8 @@ public abstract class BaseHandler : IHandler
     // otherwise be restarted at once in the loop, spawning tasks without end (Clicks, Watcher, Outlook).
     public void Run()
     {
+        // Run is synchronous, so the value stays in the caller's flow: put the caller's back when done
+        var callerTimelineId = CurrentTimelineId.Value;
         CurrentTimelineId.Value = this.Timeline.Id;
         _log.Info($"{GetType().Name} executing for timeline {this.Timeline.Id} (loop={this.Handler.Loop})");
         try
@@ -65,7 +67,12 @@ public abstract class BaseHandler : IHandler
             {
                 while (!this.Token.IsCancellationRequested)
                 {
+                    var watch = System.Diagnostics.Stopwatch.StartNew();
                     RunOnce().GetAwaiter().GetResult();
+
+                    // Start a run at most once a second, so a handler that returns at once cannot spin
+                    var remaining = TimeSpan.FromSeconds(1) - watch.Elapsed;
+                    if (remaining > TimeSpan.Zero && this.Token.WaitHandle.WaitOne(remaining)) this.Token.ThrowIfCancellationRequested();
                 }
             }
             else
@@ -85,6 +92,10 @@ public abstract class BaseHandler : IHandler
             _log.Debug(e);
             ReportError(this.Handler.HandlerType.ToString(), ErrorClassifier.FromException(e, ErrorCode.HandlerCrashed), e.Message);
             throw;
+        }
+        finally
+        {
+            CurrentTimelineId.Value = callerTimelineId;
         }
     }
 
@@ -143,9 +154,12 @@ public abstract class BaseHandler : IHandler
 
     internal static bool ShouldSendError(string key, DateTime now)
     {
-        if (_lastErrorSent.TryGetValue(key, out var last) && now - last < ErrorThrottle) return false;
-        _lastErrorSent[key] = now;
-        return true;
+        lock (_lastErrorSent) // check and update together, so two handlers failing at once send one error
+        {
+            if (_lastErrorSent.TryGetValue(key, out var last) && now - last < ErrorThrottle) return false;
+            _lastErrorSent[key] = now;
+            return true;
+        }
     }
 
     public bool CheckProbabilityVar(string name, int value)

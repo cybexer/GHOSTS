@@ -28,7 +28,7 @@ CommandArgs are `key:value` strings. They are read once, on the first `blog` eve
 | `site:<url>` | yes | The blog's base URL, for example `site:http://blog.example.com`. It is lower-cased, and `http://` is added if no scheme is given. |
 | `credentialKey:<key>` | yes | The key of the credential to sign in with. |
 
-If either is missing, or the key is not in the credentials, the `blog` command stops for the rest of this browser session.
+If either is missing, or the key is not in the credentials, the `blog` command stops for as long as the handler runs, even across browser restarts.
 
 ## HandlerArgs
 
@@ -40,7 +40,7 @@ If either is missing, or the key is not in the credentials, the `blog` command s
 | `blog-reply-probability` | 0-100 | off | Chance (%) of reply. |
 | `blog-deletion-probability` | 0-100 | off | Chance (%) of delete. |
 | `blog-credentials` | object | none | Inline credentials (see below). |
-| `blog-credentials-file` | string | none | Path to a JSON file with the credentials. `blog-credentials` wins if both are set. |
+| `blog-credentials-file` | string | none | Path to a JSON file with the credentials. `blog-credentials` wins if both are set, but the file is read first: if it cannot be read or parsed, `blog` stops for as long as the handler runs, so leave this key out when using `blog-credentials` alone. |
 | `delay-jitter` | 0-50 | 0 | Varies `DelayAfter` by up to ± this percent. Other values become 0. |
 
 Set all four probabilities. If they add up to more than 100, or to 0, `blog` does nothing. If they add up to less than 100, the remaining chance is an event with no action. Values outside 0-100 become 0.
@@ -98,5 +98,5 @@ Credentials format (the password is base64-encoded UTF-8):
 ## Notes
 
 - One handler uses one blog site. Use another handler for another site.
-- Sign-in uses the login form on the site's front page. If sign-in fails, `blog` stops for the rest of this browser session.
+- Sign-in uses the login form on the site's front page. If sign-in fails, `blog` stops for as long as the handler runs, even across browser restarts.
 - Post content comes from `config/blog-content.csv`: one post per line, `Id|Subject|Body`. Replies come from `config/blog-reply.csv`: one reply per line. A literal `\n` in either file becomes a line break. Other files can be set with `Content.BlogContent` and `Content.BlogReply` in `application.json`.

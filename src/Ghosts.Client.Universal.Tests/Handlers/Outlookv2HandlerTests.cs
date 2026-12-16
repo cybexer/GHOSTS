@@ -45,7 +45,7 @@ public class Outlookv2HandlerTests
     }
 
     [Fact]
-    public void Outlookv2_Run_WithNoSmtpHost_CompletesWithoutThrowing()
+    public void Outlookv2_Run_WithNoHandlerArgs_CompletesWithoutThrowing()
     {
         var timeline = CreateTimeline();
         var handler = CreateHandler(new Dictionary<string, object>());
@@ -53,7 +53,7 @@ public class Outlookv2HandlerTests
 
         var v2Handler = new Outlookv2(timeline, handler, cts.Token);
 
-        // Without smtp-host, the handler logs an error and returns
+        // Off Windows the handler logs that it is not supported and returns
         v2Handler.Run();
     }
 
@@ -165,5 +165,15 @@ public class Outlookv2HandlerTests
         // but we verify it works via the handler resolution path
         var v2Handler = new Outlookv2(timeline, handler, cts.Token);
         Assert.NotNull(v2Handler);
+    }
+
+    // Attachments and links are documents and URLs, not programs: they only open through the shell
+    [Fact]
+    public void OpenStartInfo_OpensTheFileOrUrlThroughTheShell()
+    {
+        var info = Outlookv2.OpenStartInfo("https://example.com/");
+
+        Assert.Equal("https://example.com/", info.FileName);
+        Assert.True(info.UseShellExecute);
     }
 }

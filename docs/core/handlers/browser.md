@@ -83,19 +83,19 @@ Placeholders in URLs, including URLs in JSON requests, are replaced each time th
 
 ## HandlerArgs
 
-All values are optional. Boolean switches are on when set to `true` or `"true"` (in any case); any other value leaves them off.
+All values are optional. Boolean switches must be the string `"true"`. A JSON `true` (no quotes) makes the browser fail to start (with `"Loop": true` it tries again every minute), and `"True"` or any other string is ignored.
 
 ### Browser setup
 
 | Key | Type | Default | Effect |
 |-----|------|---------|--------|
-| `isheadless` | boolean | off | Runs without a visible window. |
-| `incognito` | boolean | off | Starts a private window. Chrome and Edge only; it has no effect on Firefox. |
-| `blockimages` | boolean | off | Blocks images. |
-| `blockstyles` | boolean | off | Blocks stylesheets on Firefox. It has no effect on Chrome and Edge, which have no setting to block stylesheets. |
-| `blockscripts` | boolean | off | Blocks JavaScript. Do not use it with `outlook`, `social` or `guacamole`. |
-| `blockflash` | boolean | off | Disables the Flash plug-in on Firefox. It has no effect on Chrome and Edge. |
-| `accept-insecure-certificates` | boolean | off | Accepts self-signed or otherwise invalid TLS certificates. |
+| `isheadless` | `"true"` | off | Runs without a visible window. |
+| `incognito` | `"true"` | off | Starts a private window. Chrome and Edge only; it has no effect on Firefox. |
+| `blockimages` | `"true"` | off | Blocks images on Firefox. It currently has no effect on Chrome and Edge. |
+| `blockstyles` | `"true"` | off | Blocks stylesheets on Firefox. It currently has no effect on Chrome and Edge. |
+| `blockscripts` | `"true"` | off | Blocks JavaScript on Firefox. It currently has no effect on Chrome and Edge. Do not use it with `outlook`, `social` or `guacamole`. |
+| `blockflash` | `"true"` | off | Disables the Flash plug-in on Firefox. It has no effect on Chrome and Edge. |
+| `accept-insecure-certificates` | `"true"` | off | Accepts self-signed or otherwise invalid TLS certificates. |
 | `javascript-enable` | any value | off | Allows `js.executescript`. The key only needs to be present; even `"false"` turns it on. |
 | `ua-string` | string | browser default | Sets the user agent: `random` picks one from any of the client's `config/user-agents/*.txt` files, `strict` picks one from the browser's own file (`chrome.txt`, `edge.txt` or `firefox.txt`), and any other text is used as-is. |
 | `command-line-args` | array of strings | none | Extra browser command-line arguments, for example `["--ignore-certificate-errors"]`. |
@@ -106,15 +106,15 @@ All values are optional. Boolean switches are on when set to `true` or `"true"` 
 
 | Key | Type | Default | Effect |
 |-----|------|---------|--------|
-| `stickiness` | 0-100 | 0 | `random`, `randomalt`: chance (%) to stay on a site after opening it and follow its links. `crawl`: the most linked pages to visit per site. |
+| `stickiness` | 0-100 | 0 | `random`, `randomalt`: chance (%) to stay on a site after opening it and follow its links. `crawl`: linked pages are followed on each site until more than this many have been browsed. |
 | `stickiness-depth-min` | number | 1 | Fewest links to follow on a site you stay on. |
 | `stickiness-depth-max` | number | 10 | Most links to follow, exclusive: `10` means up to 9. Must be at least `stickiness-depth-min`. |
 | `visited-remember` | number | 5 | How many recently visited links are not chosen again. |
 | `browse-probability` | 0-100 | 100 | `randomalt` only: chance (%) that each chosen URL or link is actually visited. Values outside 0-100 become 100. |
 | `delay-jitter` | 0-50 | 0 | Varies `DelayAfter` by up to ± this percent. Other values become 0. It applies only once a `random`, `randomalt`, `outlook`, `blog`, `sharepoint` or `social` event has run. |
-| `actions-before-restart` | number | off | `random`, `randomalt`: once the browser has loaded more than this many pages, it is closed. With `"Loop": true` a new browser starts after a 1-minute pause and the count starts again from 0; with `"Loop": false` the handler stops. |
+| `actions-before-restart` | number | off | `random`, `randomalt`: once the browser has loaded more than this many pages, it is closed. With `"Loop": true` a new browser starts after a 2-second pause, opens `Initial`, runs the events again from the first one, and the count starts again from 0; with `"Loop": false` the handler stops. |
 | `url-replace` | array | none | Values for custom placeholders, for example `[{"team": ["red", "blue"]}, {"doc": ["plan", "memo"]}]` replaces `{team}` and `{doc}` in URLs with a random value from each list. |
-| `crawl-site-depth` | number | 1 | `crawl`: how many link levels to follow from the start page. With `1`, only the start page is visited, and that crawl browser is not closed. |
+| `crawl-site-depth` | number | 1 | `crawl`: how many link levels to follow from the start page. With `1`, only the start page is visited, and that crawl browser is not closed; with `2`, the start page and the pages it links to. Any value above 2 has no depth limit: links are followed at every level until more than `stickiness` pages have been browsed. |
 | `crawl-proxy-local-url` | string | none | `crawl`: prefix added to links found inside an iframe with id `replay_iframe` (a pywb proxy replay). |
 | `crawl-tasks-maximum` | number | 1 | Currently has no effect. All sites in a `crawl` event are crawled at the same time. |
 
@@ -179,7 +179,7 @@ All values are optional. Boolean switches are on when set to `true` or `"true"` 
 
 ## Outlook Web Access
 
-The `outlook` command signs in to Exchange Outlook Web Access once, on its first event. Each later `outlook` event does one action, chosen at random: delete, create, read or reply. Nothing happens if `exchange-version`, the URL, the credential key or the credentials are missing or invalid.
+The `outlook` command signs in to Exchange Outlook Web Access once, on its first event. Each later `outlook` event does one action, chosen at random: delete, create, read or reply. Nothing happens if `exchange-version` or the URL is missing or invalid, or, without `outlook-integrated-auth`, if the credential key or the credentials are missing or invalid.
 
 | Key | Type | Default | Effect |
 |-----|------|---------|--------|
@@ -187,7 +187,8 @@ The `outlook` command signs in to Exchange Outlook Web Access once, on its first
 | `outlook-url` | string | required | The OWA URL. Overrides a `site:<url>` CommandArg. |
 | `outlook-credential-key` | string | required | The key of the credential to sign in with. Overrides a `credentialKey:<key>` CommandArg. |
 | `outlook-credentials` | object | none | Inline credentials. The entry must have `username`, `password` (base64) and `domain`. |
-| `outlook-credentials-file` | string | none | Path to a JSON file in the same format. `outlook-credentials` wins if both are set. |
+| `outlook-credentials-file` | string | none | Path to a JSON file in the same format. `outlook-credentials` wins if both are set, but the file is read first: if it cannot be read or parsed, `outlook` stops for as long as the handler runs, so leave this key out when using `outlook-credentials` alone. |
+| `outlook-integrated-auth` | `"true"` | off | Signs in with Windows Integrated Authentication: GHOSTS opens the URL and waits up to a minute for the mailbox (if it does not appear, it tries again every 5 minutes, without end), and no credentials or credential key are needed. |
 | `outlook-delete-probability`, `outlook-create-probability`, `outlook-read-probability`, `outlook-reply-probability` | 0-100 | see effect | Chance (%) of each action. Set all four. If they add up to 0 or to more than 100, the defaults are used: delete 10, create 30, read 30, reply 30. |
 | `outlook-attachment-probability` | 0-100 | 0 | Chance (%) that a new email gets attachments. |
 | `outlook-min-attachments`, `outlook-max-attachments` | number | 0 | Number of attachments, picked from min to max-1. |

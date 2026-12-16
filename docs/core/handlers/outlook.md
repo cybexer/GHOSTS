@@ -37,7 +37,7 @@ Recipients (To, Cc, Bcc):
 - `a@example.com,b@example.com`: all of these addresses. Separate with commas only, no spaces; invalid addresses are dropped.
 - `""`: no recipients.
 
-For every field the client first draws a recipient count from the `Email` section of `application.json` (`RecipientsToMin`/`RecipientsToMax`, `RecipientsCcMin`/`RecipientsCcMax`, `RecipientsBccMin`/`RecipientsBccMax`; Max itself is excluded unless it equals Min, so 1/3 gives 1 or 2). For `random` that many addresses are picked (duplicates possible). For an explicit list all addresses are used, but if the drawn count is 0 the field is left empty. With the shipped defaults (To 1/3, Cc 0/2, Bcc 2/2) Cc is empty about half the time even when you list addresses, and `random` always adds two Bcc recipients.
+For every field the client first draws a recipient count from the `Email` section of `application.json` (`RecipientsToMin`/`RecipientsToMax`, `RecipientsCcMin`/`RecipientsCcMax`, `RecipientsBccMin`/`RecipientsBccMax`; Min and Max both included, so 1/3 gives 1, 2 or 3). For `random` that many addresses are picked (duplicates possible). For an explicit list all addresses are used, but if the drawn count is 0 the field is left empty. With the shipped defaults (To 1/3, Cc 0/2, Bcc 2/2) Cc is empty about a third of the time even when you list addresses, and `random` always adds two Bcc recipients.
 
 ### `reply`
 
@@ -48,7 +48,7 @@ For every field the client first draws a recipient count from the `Email` sectio
 | 8 | Optional: text the subject contains (case-insensitive). |
 | 9 | Optional: text the sender contains, or `""` for any sender. Only used with 8. |
 
-Without index 8 the oldest unread email is used; if none is unread, nothing happens. With index 8 the most recently received matching email is used, read or unread; if none matches, nothing is sent and an error is reported.
+Without index 8 (or with it empty) the oldest unread email is used, and index 9 is ignored; if none is unread, nothing happens. With index 8 the most recently received matching email is used, read or unread; if none matches, nothing is sent and an error is reported.
 
 The reply goes to the original's Reply-To address (or From if there is none), with subject `RE: <original subject>` and a plain-text body: a random line from `email-reply.csv`, then the original text quoted with `> `.
 
@@ -59,7 +59,7 @@ The reply goes to the original's Reply-To address (or From if there is none), wi
 | 0 | Optional: text the subject contains (case-insensitive). |
 | 1 | Optional: text the sender contains, or `""` for any sender. Only used with 0. |
 
-Without index 0 the oldest unread email is marked read; if none is unread, nothing happens. With index 0 the most recently received matching email is used, read or unread; if none matches, an error is reported.
+Without index 0 (or with it empty) the oldest unread email is marked read, and index 1 is ignored; if none is unread, nothing happens. With index 0 the most recently received matching email is used, read or unread; if none matches, an error is reported.
 
 ### `download`
 
@@ -69,6 +69,7 @@ Without index 0 the oldest unread email is marked read; if none is unread, nothi
 | 1 | Text the sender contains, or `""` for any sender. |
 | 2 | The attachment's file name (case-insensitive), or `*` for the first attachment. |
 | 3 | Destination folder, e.g. `%USERPROFILE%\Downloads` or `$HOME/Downloads`. `%VAR%` and `$VAR` are expanded and the folder is created if missing. |
+| 4 | Optional: `open` (any case) then starts the saved file with the program the operating system associates with it; an executable runs. |
 
 Only the attachment's file name is used, and an existing file is never overwritten: ` (1)`, ` (2)`… is added instead. If no email or attachment matches, an error is reported.
 
@@ -76,7 +77,7 @@ Only the attachment's file name is used, and an existing file is never overwritt
 
 | Key | Type | Default | Effect |
 | --- | --- | --- | --- |
-| `smtp-host` | string | none (required) | SMTP server. If missing, an error is reported and the handler waits 1 minute before trying again. |
+| `smtp-host` | string | none (required) | SMTP server. If missing, an error is reported and no event runs; with `Loop` true the handler checks again every second. |
 | `smtp-port` | int | `587` | SMTP port. |
 | `smtp-use-ssl` | bool | `true` | `true` uses STARTTLS; `false` uses no encryption. Implicit TLS (port 465) is not supported. |
 | `imap-host` | string | `smtp-host` | IMAP server for `read`, `reply` and `download`. |

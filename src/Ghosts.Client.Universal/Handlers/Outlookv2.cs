@@ -14,11 +14,6 @@ using Ghosts.Domain.Code;
 using Ghosts.Domain.Code.Helpers;
 using System.Reflection;
 using Redemption;
-using MailKit;
-using MailKit.Net.Imap;
-using MailKit.Net.Smtp;
-using MailKit.Search;
-using MimeKit;
 using Newtonsoft.Json;
 using ReportItem = Ghosts.Domain.Code.ReportItem;
 
@@ -31,6 +26,14 @@ public class Outlookv2(Timeline timeline, TimelineHandler handler, CancellationT
     private NameSpace _oMapiNamespace;
     private RDOFolder _folderOutbox;
     private RDOFolder _folderInbox;
+    private string _selfName = string.Empty;
+    private string _selfSmtp = string.Empty;
+    // MAPI PR_LAST_VERB_EXECUTED: Outlook sets 102 (reply) / 103 (reply all) on a replied message.
+    // Read and written through Redemption: Outlook's PropertyAccessor is object-model guarded.
+    private const int LastVerbExecuted = 0x10810003;
+    // Outlook's replied arrow (PR_ICON_INDEX 261) and "You replied ... on" time.
+    private const int IconIndex = 0x10800003;
+    private const int LastVerbExecutionTime = 0x10820040;
     private RDOFolder _folderDeletedItems;
     private RDOFolder _folderSentMail;
     private RDOFolder _folderJunk;
@@ -59,16 +62,6 @@ public class Outlookv2(Timeline timeline, TimelineHandler handler, CancellationT
     private int _totalErrorCount;
     private const int _replyErrorThreshold = 10;
     private const int _restartThreshold = 20;
-
-    // SMTP/IMAP configuration
-    private string _smtpHost;
-    private int _smtpPort = 587;
-    private bool _smtpUseSsl = true;
-    private string _imapHost;
-    private int _imapPort = 993;
-    private bool _imapUseSsl = true;
-    private string _username;
-    private string _password;
 
     // File/attachment settings
     private string _inputDirectory;
@@ -124,6 +117,9 @@ public class Outlookv2(Timeline timeline, TimelineHandler handler, CancellationT
         {
             InitialDisplay();
 
+            _log.Trace($"Outlookv2:: Waiting {_initialDelay} ms for Outlook to start");
+            if (Token.WaitHandle.WaitOne(_initialDelay)) Token.ThrowIfCancellationRequested();
+
             if (Handler.Loop)
             {
                 while (true)
@@ -133,7 +129,7 @@ public class Outlookv2(Timeline timeline, TimelineHandler handler, CancellationT
                     {
                         _totalErrorCount = 0;
                         _log.Trace("Outlookv2:: Total successive error count exceeded threshold, Outlookv2 restarting.");
-                        //doRestart();
+                        DoRestart();
                     }
                 }
             }
@@ -192,7 +188,6 @@ public class Outlookv2(Timeline timeline, TimelineHandler handler, CancellationT
 
             _log.Trace($"Outlookv2:: Performing action {action}.");
             var started = DateTime.UtcNow;
-            var success = false;
             EmailConfiguration emailConfig;
 
             try
@@ -259,15 +254,8 @@ public class Outlookv2(Timeline timeline, TimelineHandler handler, CancellationT
                 }
                 _log.Error($"Outlookv2:: Error during action '{action}': {e.Message}");
                 _log.Debug(e);
-            }
-
-            if (success)
-            {
-                _totalErrorCount = 0;
-            }
-            else
-            {
                 _totalErrorCount++;
+                if (Token.WaitHandle.WaitOne(10000)) Token.ThrowIfCancellationRequested();
             }
 
             Report(new ReportItem
@@ -287,13 +275,6 @@ public class Outlookv2(Timeline timeline, TimelineHandler handler, CancellationT
             }
 
             if (_actionCount < 100) _actionCount++;
-        }
-
-        if (_totalErrorCount > _restartThreshold)
-        {
-            _log.Trace("Outlookv2:: Total successive error count exceeded threshold, resetting counts.");
-            _totalErrorCount = 0;
-            _replyErrorCount = 0;
         }
     }
 
@@ -315,6 +296,8 @@ public class Outlookv2(Timeline timeline, TimelineHandler handler, CancellationT
             var session = RedemptionLoader.new_RDOSession();
             _log.Trace("Attempting RDO session logon...");
             session.Logon(Missing.Value, Missing.Value, Missing.Value, Missing.Value, Missing.Value, Missing.Value);
+            _selfName = session.CurrentUser?.Name ?? string.Empty;
+            _selfSmtp = (session.CurrentUser?.SMTPAddress ?? string.Empty).ToLower();
             _folderInbox = session.GetDefaultFolder(rdoDefaultFolders.olFolderInbox);
             _folderOutbox = session.GetDefaultFolder(rdoDefaultFolders.olFolderOutbox);
             _folderDeletedItems = session.GetDefaultFolder(rdoDefaultFolders.olFolderDeletedItems);
@@ -339,337 +322,28 @@ public class Outlookv2(Timeline timeline, TimelineHandler handler, CancellationT
         _app = new Microsoft.Office.Interop.Outlook.Application();
         _oMapiNamespace = _app.GetNamespace("MAPI");
         _folderInboxMapi = _oMapiNamespace.GetDefaultFolder(OlDefaultFolders.olFolderInbox);      
+        // Outlook outlives the client; opening the Inbox again would add a window per start.
+        if (_app.Explorers.Count > 0) return;
         _log.Trace("Launching Outlook");
         _folderInboxMapi.Display();
     }
 
-    private async Task<bool> CreateEmail(TimelineEvent timelineEvent)
+    private void DoRestart()
     {
         try
         {
-            var emailConfig = new EmailConfiguration(timelineEvent.CommandArgs, _domainEmailList);
-            _log.Trace($"Outlookv2:: Creating email - {emailConfig}");
-
-            var message = new MimeMessage();
-            message.From.Add(new MailboxAddress(string.Empty, _username));
-
-            foreach (var to in emailConfig.To)
-                message.To.Add(new MailboxAddress(string.Empty, to.Trim()));
-            foreach (var cc in emailConfig.Cc)
-                message.Cc.Add(new MailboxAddress(string.Empty, cc.Trim()));
-            foreach (var bcc in emailConfig.Bcc)
-                message.Bcc.Add(new MailboxAddress(string.Empty, bcc.Trim()));
-
-            message.Subject = emailConfig.Subject;
-
-            var bodyBuilder = new BodyBuilder();
-
-            switch (emailConfig.BodyType)
-            {
-                case EmailConfiguration.EmailBodyType.HTML:
-                    bodyBuilder.HtmlBody = emailConfig.Body;
-                    break;
-                case EmailConfiguration.EmailBodyType.RTF:
-                case EmailConfiguration.EmailBodyType.PlainText:
-                default:
-                    bodyBuilder.TextBody = emailConfig.Body;
-                    break;
-            }
-
-            // Handle attachments from config
-            var attachments = emailConfig.Attachments;
-
-            // If no configured attachments, check probability for random attachments
-            if (attachments.Count == 0 && _attachmentProbability > 0 && _random.Next(0, 100) <= _attachmentProbability)
-            {
-                var numAttachments = _random.Next(_attachmentsMin, _attachmentsMax + 1);
-                if (numAttachments > 0)
-                {
-                    attachments = GetRandomFiles(_inputDirectory, "*", numAttachments, _attachmentsMaxSize);
-                }
-            }
-
-            if (attachments != null && attachments.Count > 0)
-            {
-                foreach (var path in attachments)
-                {
-                    if (File.Exists(path))
-                    {
-                        bodyBuilder.Attachments.Add(path);
-                        _log.Trace($"Outlookv2:: Adding attachment: {path}");
-                    }
-                }
-            }
-
-            message.Body = bodyBuilder.ToMessageBody();
-
-            using var smtpClient = new MailKit.Net.Smtp.SmtpClient();
-            await smtpClient.ConnectAsync(_smtpHost, _smtpPort, _smtpUseSsl, Token);
-            await smtpClient.AuthenticateAsync(_username, _password, Token);
-            await smtpClient.SendAsync(message, Token);
-            await smtpClient.DisconnectAsync(true, Token);
-
-            _log.Trace("Outlookv2:: Email created and sent successfully.");
-            return true;
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
+            ProcessManager.KillProcessAndChildrenByName("OUTLOOK");
+            if (Token.WaitHandle.WaitOne(10000)) Token.ThrowIfCancellationRequested();
+            MakeRdoSession();
+            InitialDisplay();
         }
         catch (System.Exception e)
         {
-            _log.Error($"Outlookv2:: Error creating email: {e.Message}");
-            _log.Debug(e);
-            return false;
-        }
-    }
-
-    private async Task<bool> ReplyToEmail(TimelineEvent timelineEvent)
-    {
-        try
-        {
-            var settings = Program.Configuration.Email;
-            string[] emailNoReply = null;
-            if (!string.IsNullOrEmpty(settings.EmailNoReply))
+            if (e is ThreadAbortException || e is ThreadInterruptedException || e is OperationCanceledException)
             {
-                emailNoReply = settings.EmailNoReply.ToLower().Split(',');
+                throw;
             }
-
-            using var imapClient = new ImapClient();
-            await imapClient.ConnectAsync(_imapHost, _imapPort, _imapUseSsl, Token);
-            await imapClient.AuthenticateAsync(_username, _password, Token);
-
-            var inbox = imapClient.Inbox;
-            await inbox.OpenAsync(FolderAccess.ReadWrite, Token);
-
-            var uids = await inbox.SearchAsync(SearchQuery.NotSeen, Token);
-            if (uids.Count == 0)
-            {
-                _log.Trace("Outlookv2:: No unread messages to reply to.");
-                await imapClient.DisconnectAsync(true, Token);
-                return false;
-            }
-
-            foreach (var uid in uids)
-            {
-                var originalMessage = await inbox.GetMessageAsync(uid, Token);
-                var senderAddress = originalMessage.From.Mailboxes.FirstOrDefault()?.Address?.ToLower();
-
-                if (string.IsNullOrEmpty(senderAddress)) continue;
-
-                // Check no-reply filter
-                var reject = false;
-                if (emailNoReply != null)
-                {
-                    foreach (var target in emailNoReply)
-                    {
-                        if (senderAddress.Contains(target.Trim()))
-                        {
-                            reject = true;
-                            break;
-                        }
-                    }
-                }
-
-                if (reject)
-                {
-                    _log.Trace($"Outlookv2:: Rejecting reply to address: {senderAddress} as it matches no-reply filter.");
-                    continue;
-                }
-
-                // Build reply
-                var emailReply = new EmailReplyManager();
-                var replyMessage = new MimeMessage();
-                replyMessage.From.Add(new MailboxAddress(string.Empty, _username));
-                replyMessage.To.Add(new MailboxAddress(string.Empty, senderAddress));
-                replyMessage.Subject = $"RE: {originalMessage.Subject}";
-
-                // Set In-Reply-To and References headers
-                if (!string.IsNullOrEmpty(originalMessage.MessageId))
-                {
-                    replyMessage.InReplyTo = originalMessage.MessageId;
-                    foreach (var id in originalMessage.References)
-                        replyMessage.References.Add(id);
-                    replyMessage.References.Add(originalMessage.MessageId);
-                }
-
-                // Build quoted body
-                using (var quoted = new StringWriter())
-                {
-                    quoted.WriteLine(emailReply.Reply);
-                    quoted.WriteLine();
-                    quoted.WriteLine();
-                    var sentOn = originalMessage.Date.ToString("f");
-                    quoted.WriteLine($"On {sentOn}, {senderAddress} wrote:");
-                    var originalBody = originalMessage.TextBody ?? string.Empty;
-                    using (var reader = new StringReader(originalBody))
-                    {
-                        string line;
-                        while ((line = reader.ReadLine()) != null)
-                        {
-                            quoted.Write("> ");
-                            quoted.WriteLine(line);
-                        }
-                    }
-
-                    replyMessage.Body = new TextPart("plain") { Text = quoted.ToString() };
-                }
-
-                // Send reply via SMTP
-                using var smtpClient = new MailKit.Net.Smtp.SmtpClient();
-                await smtpClient.ConnectAsync(_smtpHost, _smtpPort, _smtpUseSsl, Token);
-                await smtpClient.AuthenticateAsync(_username, _password, Token);
-                await smtpClient.SendAsync(replyMessage, Token);
-                await smtpClient.DisconnectAsync(true, Token);
-
-                // Mark original as read
-                await inbox.AddFlagsAsync(uid, MessageFlags.Seen, true, Token);
-
-                _log.Trace("Outlookv2:: Reply action completed.");
-                await imapClient.DisconnectAsync(true, Token);
-                return true;
-            }
-
-            await imapClient.DisconnectAsync(true, Token);
-            _log.Trace("Outlookv2:: No suitable messages found to reply to.");
-            return false;
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (System.Exception e)
-        {
-            _log.Error($"Outlookv2:: Error replying to email: {e.Message}");
-            _log.Debug(e);
-            _replyErrorCount++;
-            return false;
-        }
-    }
-
-    private async Task<bool> ReadEmail()
-    {
-        try
-        {
-            using var imapClient = new ImapClient();
-            await imapClient.ConnectAsync(_imapHost, _imapPort, _imapUseSsl, Token);
-            await imapClient.AuthenticateAsync(_username, _password, Token);
-
-            var inbox = imapClient.Inbox;
-            await inbox.OpenAsync(FolderAccess.ReadWrite, Token);
-
-            var uids = await inbox.SearchAsync(SearchQuery.NotSeen, Token);
-
-            if (uids.Count == 0)
-            {
-                _log.Trace("Outlookv2:: No unread messages to read.");
-                await imapClient.DisconnectAsync(true, Token);
-                return false;
-            }
-
-            var uid = uids[0];
-            var message = await inbox.GetMessageAsync(uid, Token);
-
-            // Mark as read
-            await inbox.AddFlagsAsync(uid, MessageFlags.Seen, true, Token);
-            _log.Trace($"Outlookv2:: Read message from {message.From} subject '{message.Subject}'");
-
-            // Optionally save attachments
-            if (_saveAttachmentProbability > 0 && message.Attachments.Any())
-            {
-                foreach (var attachment in message.Attachments)
-                {
-                    if (_random.Next(0, 100) > _saveAttachmentProbability) continue;
-
-                    var fileName = attachment.ContentDisposition?.FileName ?? attachment.ContentType.Name ?? "attachment";
-                    var outPath = Path.Combine(_outputDirectory, fileName);
-
-                    if (File.Exists(outPath))
-                        File.Delete(outPath);
-
-                    using var stream = File.Create(outPath);
-                    if (attachment is MimePart part)
-                    {
-                        await part.Content.DecodeToAsync(stream, Token);
-                    }
-
-                    _log.Trace($"Outlookv2:: Saved attachment to {outPath}");
-                }
-            }
-
-            await imapClient.DisconnectAsync(true, Token);
-            return true;
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (System.Exception e)
-        {
-            _log.Error($"Outlookv2:: Error reading email: {e.Message}");
-            _log.Debug(e);
-            return false;
-        }
-    }
-
-    private async Task<bool> DeleteEmail()
-    {
-        try
-        {
-            var settings = Program.Configuration.Email;
-            if (settings.EmailsMax <= 0)
-            {
-                _log.Trace("Outlookv2:: EmailsMax in application.json must be > 0 for deletion to occur.");
-                return true;
-            }
-
-            using var imapClient = new ImapClient();
-            await imapClient.ConnectAsync(_imapHost, _imapPort, _imapUseSsl, Token);
-            await imapClient.AuthenticateAsync(_username, _password, Token);
-
-            var inbox = imapClient.Inbox;
-            await inbox.OpenAsync(FolderAccess.ReadWrite, Token);
-
-            var allUids = await inbox.SearchAsync(SearchQuery.All, Token);
-            if (allUids.Count <= settings.EmailsMax)
-            {
-                _log.Trace($"Outlookv2:: Inbox count ({allUids.Count}) is within threshold ({settings.EmailsMax}), no deletion needed.");
-                await imapClient.DisconnectAsync(true, Token);
-                return true;
-            }
-
-            // Delete oldest messages beyond the threshold
-            var countToDelete = allUids.Count - settings.EmailsMax;
-            var uidsToDelete = allUids.Take(countToDelete).ToList();
-
-            // Try to move to Trash folder, otherwise mark as deleted
-            var trashFolder = (await imapClient.GetFoldersAsync(imapClient.PersonalNamespaces[0], cancellationToken: Token))
-                .FirstOrDefault(f => f.Attributes.HasFlag(FolderAttributes.Trash));
-
-            if (trashFolder != null)
-            {
-                await inbox.MoveToAsync(uidsToDelete, trashFolder, Token);
-                _log.Trace($"Outlookv2:: Moved {uidsToDelete.Count} messages to Trash.");
-            }
-            else
-            {
-                await inbox.AddFlagsAsync(uidsToDelete, MessageFlags.Deleted, true, Token);
-                await inbox.ExpungeAsync(Token);
-                _log.Trace($"Outlookv2:: Marked {uidsToDelete.Count} messages as deleted and expunged.");
-            }
-
-            await imapClient.DisconnectAsync(true, Token);
-            return true;
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (System.Exception e)
-        {
-            _log.Error($"Outlookv2:: Error deleting email: {e.Message}");
-            _log.Debug(e);
-            return false;
+            _log.Error($"Outlookv2:: Restart error {e}");
         }
     }
 
@@ -678,15 +352,10 @@ public class Outlookv2(Timeline timeline, TimelineHandler handler, CancellationT
         var args = Handler.HandlerArgs;
         if (args == null) return;
 
-        if (args.ContainsKey("smtp-host")) _smtpHost = args["smtp-host"].ToString();
-        _imapHost = args.ContainsKey("imap-host") ? args["imap-host"].ToString() : _smtpHost;
-        if (args.ContainsKey("username")) _username = args["username"].ToString();
-        if (args.ContainsKey("password")) _password = args["password"].ToString();
-
         if (args.ContainsKey("initial-outlook-delay"))
         {
             int.TryParse(args["initial-outlook-delay"].ToString(), out _initialDelay);
-            if (_initialDelay < 0) _initialDelay = 0;
+            if (_initialDelay < 0 || _initialDelay > 5 * 60 * 1000) _initialDelay = 0;
         }
 
         if (args.ContainsKey("read-probability"))
@@ -842,6 +511,19 @@ public class Outlookv2(Timeline timeline, TimelineHandler handler, CancellationT
         }
     }
 
+    private static bool WasRepliedTo(SafeMailItem item)
+    {
+        try
+        {
+            var verb = Convert.ToInt32(item.get_Fields(LastVerbExecuted));
+            return verb is 102 or 103;
+        }
+        catch
+        {
+            return false; // property absent: never replied to
+        }
+    }
+
     private bool ReplyViaOutlook(EmailConfiguration emailConfig)
     {
         var config = Program.Configuration.Email;
@@ -862,11 +544,19 @@ public class Outlookv2(Timeline timeline, TimelineHandler handler, CancellationT
                 try
                 {
                     folderItem = item as MailItem;
-                    if (folderItem == null) continue;
+                    if (folderItem == null || !folderItem.UnRead) continue;
                     bool reject = false;
                     // read sender/body via Redemption to avoid Outlook's security prompt
-                    var safeFolderItem = new SafeMailItem { Item = folderItem };
+                    var safeFolderItem = RedemptionLoader.new_SafeMailItem();
+                    safeFolderItem.Item = folderItem;
+                    if (WasRepliedTo(safeFolderItem)) continue;
                     var targetEmail = safeFolderItem.SenderEmailAddress.ToLower();
+                    // Exchange senders give an X.500 address here, so compare SMTP addresses.
+                    if (_selfSmtp.Length > 0 && string.Equals(safeFolderItem.Sender?.SMTPAddress, _selfSmtp, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _log.Trace("Outlookv2:: Skipping reply to own message");
+                        continue;
+                    }
                     if (EmailNoReply != null && EmailNoReply.Length > 0)
                     {
                         foreach (string target in EmailNoReply)
@@ -886,44 +576,24 @@ public class Outlookv2(Timeline timeline, TimelineHandler handler, CancellationT
 
                     replyStarted = true;
                     var emailReply = new EmailReplyManager();
-                    var replyMail = folderItem.Reply();
+                    if (string.IsNullOrWhiteSpace(emailReply.Reply)) return false;
+                    var replyMail = emailReply.CreateReply(folderItem, _selfName);
 
-                    using (var quoted = new StringWriter())
-                    {
-                        quoted.WriteLine(emailReply.Reply);
-                        quoted.WriteLine("");
-                        quoted.WriteLine("");
-                        quoted.WriteLine($"On {folderItem.SentOn:f}, {safeFolderItem.SenderEmailAddress} wrote:");
-                        using (var reader = new StringReader(safeFolderItem.Body))
-                        {
-                            string line;
-                            while ((line = reader.ReadLine()) != null)
-                            {
-                                quoted.Write("> ");
-                                quoted.WriteLine(line);
-                            }
-                        }
+                    var rdoMail = RedemptionLoader.new_SafeMailItem();
+                    rdoMail.Item = replyMail;
 
-                        replyMail.Body = quoted.ToString();
-                    }
-
-                    replyMail.Subject = $"RE: {folderItem.Subject}";
-
-                    var rdoMail = new SafeMailItem
-                    {
-                        Item = replyMail
-                    };
-
-                    var r = rdoMail.Recipients.AddEx(safeFolderItem.SenderEmailAddress);
-                    r.Resolve();
                     rdoMail.Recipients.ResolveAll();
                     rdoMail.Send();
 
-                    var mapiUtils = new MAPIUtils();
+                    var mapiUtils = RedemptionLoader.new_MAPIUtils();
                     mapiUtils.DeliverNow();
 
-                    // mark as read
+                    // mark as read and as replied, as Outlook does, so it is never replied to again
                     folderItem.UnRead = false;
+                    safeFolderItem.set_Fields(LastVerbExecuted, 102);
+                    safeFolderItem.set_Fields(LastVerbExecutionTime, DateTime.UtcNow);
+                    safeFolderItem.set_Fields(IconIndex, 261);
+                    folderItem.Save();
 
                     if (config.SetForcedSendReceive)
                     {
@@ -1122,15 +792,14 @@ public class Outlookv2(Timeline timeline, TimelineHandler handler, CancellationT
             if (config.SaveToOutbox)
             {
                 _log.Trace("Saving mailItem to outbox...");
-                mailItem.Move(_folderOutbox);
+                // Outlook's MailItem.Move needs an Outlook MAPIFolder, not the Redemption RDOFolder.
+                mailItem.Move(_app.Session.GetDefaultFolder(OlDefaultFolders.olFolderOutbox));
                 mailItem.Save();
             }
 
             _log.Trace("Attempting new Redemtion SafeMailItem...");
-            var rdoMail = new SafeMailItem
-            {
-                Item = mailItem
-            };
+            var rdoMail = RedemptionLoader.new_SafeMailItem();
+            rdoMail.Item = mailItem;
 
             //Parse To
             if (emailConfig.To.Count > 0)
@@ -1186,7 +855,7 @@ public class Outlookv2(Timeline timeline, TimelineHandler handler, CancellationT
             _log.Trace("Attempting to send Redemtion SafeMailItem...");
             rdoMail.Send();
 
-            var mapiUtils = new MAPIUtils();
+            var mapiUtils = RedemptionLoader.new_MAPIUtils();
             mapiUtils.DeliverNow();
 
             //Done
@@ -1194,11 +863,12 @@ public class Outlookv2(Timeline timeline, TimelineHandler handler, CancellationT
 
             _log.Trace("Redemtion SafeMailItem was sent successfully");
 
+            // Cached Exchange mode holds Redemption-submitted mail until Outlook syncs.
             if (config.SetForcedSendReceive)
             {
-                //_log.Trace("Forcing mapi - send and receive, then sleeping for 3000");
-                //_oMapiNamespace.SendAndReceive(false);
-                //if (Token.WaitHandle.WaitOne(3000)) Token.ThrowIfCancellationRequested();
+                _log.Trace("Forcing mapi - send and receive, then sleeping for 3000");
+                _oMapiNamespace.SendAndReceive(false);
+                if (Token.WaitHandle.WaitOne(3000)) Token.ThrowIfCancellationRequested();
             }
         }
         catch (System.Exception e)
@@ -1253,6 +923,13 @@ public class Outlookv2(Timeline timeline, TimelineHandler handler, CancellationT
         return retval;  //eventually may want to do something with these attachments
     }
 
+    // Documents and URLs open through the shell; started without it, .NET runs them as programs and fails.
+    internal static System.Diagnostics.ProcessStartInfo OpenStartInfo(string fileOrUrl) => new()
+    {
+        FileName = fileOrUrl,
+        UseShellExecute = true
+    };
+
     private void HandleAttachmentsAndLinks(MailItem folderItem, TimelineEvent timelineEvent)
     {
         var savedFiles = DownloadAttachments(folderItem);
@@ -1268,7 +945,7 @@ public class Outlookv2(Timeline timeline, TimelineHandler handler, CancellationT
                     {
                         _log.Trace($"Outlookv2:: Executing attachment {filePath}");
                         var started = DateTime.UtcNow;
-                        var process = System.Diagnostics.Process.Start(filePath);
+                        var process = System.Diagnostics.Process.Start(OpenStartInfo(filePath));
                         Report(new ReportItem { Handler = "Outlookv2", Command = "execute-attachment", Arg = filePath, Trackable = timelineEvent.TrackableId, StartedUtc = started, ProcessId = process?.Id });
                     }
                     catch (System.Exception e)
@@ -1290,7 +967,8 @@ public class Outlookv2(Timeline timeline, TimelineHandler handler, CancellationT
             try
             {
                 // read HTMLBody via Redemption to avoid Outlook's security prompt
-                var safeItem = new SafeMailItem { Item = folderItem };
+                var safeItem = RedemptionLoader.new_SafeMailItem();
+                safeItem.Item = folderItem;
                 if (folderItem.BodyFormat == OlBodyFormat.olFormatHTML && safeItem.HTMLBody.Contains("<a href="))
                 {
                     var list = DenyListManager.RemoveDeniedFromList(safeItem.HTMLBody.GetHrefUrls());
@@ -1299,7 +977,7 @@ public class Outlookv2(Timeline timeline, TimelineHandler handler, CancellationT
                         var url = list.PickRandom();
                         _log.Trace($"Outlookv2:: Clicking link {url}");
                         var started = DateTime.UtcNow;
-                        url.OpenUrl();
+                        System.Diagnostics.Process.Start(OpenStartInfo(url)); // throws when the link cannot be opened, so it is not reported
                         Report(new ReportItem { Handler = "Outlookv2", Command = "click-link", Arg = url, Trackable = timelineEvent.TrackableId, StartedUtc = started });
                     }
                 }
@@ -1334,9 +1012,15 @@ public class Outlookv2(Timeline timeline, TimelineHandler handler, CancellationT
                     // mark as read
                     folderItem.UnRead = false;
                     folderItem.Display(false);
-                    HandleAttachmentsAndLinks(folderItem, timelineEvent);
-                    if (Token.WaitHandle.WaitOne(10000)) Token.ThrowIfCancellationRequested();
-                    folderItem.Close(Microsoft.Office.Interop.Outlook.OlInspectorClose.olDiscard);
+                    try
+                    {
+                        HandleAttachmentsAndLinks(folderItem, timelineEvent);
+                        if (Token.WaitHandle.WaitOne(10000)) Token.ThrowIfCancellationRequested();
+                    }
+                    finally
+                    {
+                        folderItem.Close(Microsoft.Office.Interop.Outlook.OlInspectorClose.olDiscard);
+                    }
                     return true;
                 }
                 catch (System.Exception e)
@@ -1362,9 +1046,15 @@ public class Outlookv2(Timeline timeline, TimelineHandler handler, CancellationT
                         folderItem = item as MailItem;
                         if (folderItem == null) continue;
                         folderItem.Display(false);
-                        HandleAttachmentsAndLinks(folderItem, timelineEvent);
-                        if (Token.WaitHandle.WaitOne(10000)) Token.ThrowIfCancellationRequested();
-                        folderItem.Close(Microsoft.Office.Interop.Outlook.OlInspectorClose.olDiscard);
+                        try
+                        {
+                            HandleAttachmentsAndLinks(folderItem, timelineEvent);
+                            if (Token.WaitHandle.WaitOne(10000)) Token.ThrowIfCancellationRequested();
+                        }
+                        finally
+                        {
+                            folderItem.Close(Microsoft.Office.Interop.Outlook.OlInspectorClose.olDiscard);
+                        }
                         return true;
                     }
                     catch (System.Exception e)

@@ -107,22 +107,17 @@ public class PowerShell(Timeline entireTimeline, TimelineHandler timelineHandler
         });
     }
 
-    internal static ProcessStartInfo CreateStartInfo()
+    public static string ProcessCommand(string command, CancellationToken token, out int? processId)
     {
         var pshell = "powershell.exe";
         if (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS()) {
             pshell = "pwsh";
         }
-        return new ProcessStartInfo(pshell)
+        _log.Trace($"Spawning {pshell} with command {command}");
+        var processStartInfo = new ProcessStartInfo(pshell)
         {
             RedirectStandardInput = true, RedirectStandardOutput = true, UseShellExecute = false
         };
-    }
-
-    public static string ProcessCommand(string command, CancellationToken token, out int? processId)
-    {
-        var processStartInfo = CreateStartInfo();
-        _log.Trace($"Spawning {processStartInfo.FileName} with command {command}");
 
         using var process = Process.Start(processStartInfo);
         processId = process?.Id;

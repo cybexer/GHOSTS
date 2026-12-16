@@ -80,3 +80,4 @@ None.
 - The file path is built as `<folder>\<random name>.<extension>`, with a backslash on every operating system. On Linux and macOS a backslash is part of a file name, so `/home/user/Documents` writes a file named `Documents\<random name>.docx` in `/home/user`.
 - An error (no `[0]`, a missing or unwritable folder) is logged and ends that round: later events in the handler are skipped until the next loop.
 - On Linux and macOS, `--handle word|excel|powerpoint` runs these handlers in place of `Word`, `Excel` and `PowerPoint`.
+- The client records every file it writes and deletes it once it is older than `OfficeDocsMaxAgeInHours` in `application.json` (default 72; `-1` keeps the files).

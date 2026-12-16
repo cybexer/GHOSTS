@@ -15,7 +15,7 @@ Every message uses a new connection: connect, optional STARTTLS, log in, send on
 
 ## CommandArgs
 
-A list of recipient JIDs, for example `"bob@chat.example.org"`. Recipients are picked at random, so a JID may receive several messages in one event and another none. An event with no CommandArgs is skipped. Empty strings are skipped without sending.
+A list of recipient JIDs, for example `"bob@chat.example.org"`. Recipients are picked at random, so a JID may receive several messages in one event and another none. An event with no CommandArgs is skipped, including its `DelayAfter`. Empty strings are skipped without sending.
 
 ## HandlerArgs
 
@@ -33,7 +33,7 @@ A list of recipient JIDs, for example `"bob@chat.example.org"`. Recipients are p
 | `RepliesMax` | integer | 6 | Most messages per event. |
 | `delay-jitter` | integer 0-50 | 0 | Varies the wait between messages and `DelayAfter` randomly by up to ± this percentage. Other values become 0. |
 
-If any required key is missing, or CommandArgs is empty, the handler logs an error and waits 1 minute before trying again. Numbers may be written as JSON numbers or strings; negative or unreadable numbers keep the default.
+If any required key is missing, the handler logs an error and sends nothing; with `Loop` true it checks again (and logs again) every second. Numbers may be written as JSON numbers or strings; negative or unreadable numbers keep the default.
 
 ## Example
 
@@ -81,4 +81,5 @@ If any required key is missing, or CommandArgs is empty, the handler logs an err
 - Keep `RepliesMin` at or below `RepliesMax`, and `TimeBetweenMessagesMin` at or below `TimeBetweenMessagesMax`; otherwise the event stops with an error.
 - The handler only sends. It does not read or answer incoming messages.
 - Only STARTTLS on the normal port is supported, not direct TLS (port 5223). The server must offer SASL PLAIN.
-- A message whose STARTTLS or login fails is not sent; it is reported to the server as a connection error.
+- A message whose STARTTLS or login fails is logged as an error but still reported to the server as sent.
+- A message that fails otherwise (for example the server cannot be reached) is only logged, not reported to the server.

@@ -219,7 +219,7 @@ public class Word(Timeline entireTimeline, TimelineHandler timelineHandler, Canc
                     if (string.IsNullOrEmpty(document.Path))
                     {
                         document.SaveAs(path);
-                        //FileListing.Add(path, handler.HandlerType);
+                        FileListing.Add(path, handler.HandlerType, Token);
                         _log.Trace($"{handler.HandlerType} saving new file: {path}");
                     }
                     else
@@ -260,7 +260,7 @@ public class Word(Timeline entireTimeline, TimelineHandler timelineHandler, Canc
                             Trackable = timelineEvent.TrackableId,
                             StartedUtc = started
                         });
-                        //FileListing.Add(outputFileName.ToString(), handler.HandlerType);
+                        FileListing.Add(outputFileName.ToString(), handler.HandlerType, Token);
                     }
 
                     if (_random.Next(100) < 50)
@@ -272,7 +272,6 @@ public class Word(Timeline entireTimeline, TimelineHandler timelineHandler, Canc
                         _log.Trace($"Sleep after for {timelineEvent.DelayAfterActual}");
                         if (Token.WaitHandle.WaitOne(timelineEvent.DelayAfterActual.GetSafeSleepTime(writeSleep))) Token.ThrowIfCancellationRequested();
                     }
-
                 }
                 catch (ThreadAbortException e)
                 {

@@ -56,7 +56,7 @@ namespace Ghosts.Client.Universal.Infrastructure
             try
             {
                 var remoteFiles = client.ListDirectory(".").OfType<SftpFile>().ToList();
-                return PickRemoteDir(remoteFiles);
+                return (SftpFile)PickRemoteDir(remoteFiles);
             }
             catch (Exception e)
             {
@@ -70,12 +70,12 @@ namespace Ghosts.Client.Universal.Infrastructure
 
         }
 
-        internal static T PickRemoteDir<T>(List<T> remoteFiles) where T : class, ISftpFile
+        internal static ISftpFile PickRemoteDir(IReadOnlyList<ISftpFile> remoteFiles)
         {
-            List<T> normalFiles = new List<T>();
+            List<ISftpFile> normalFiles = new List<ISftpFile>();
             foreach (var f in remoteFiles)
             {
-                if (f.IsRegularFile || f.IsSymbolicLink) continue;
+                if (f.IsRegularFile || f.IsSymbolicLink || f.Name == "." || f.Name == "..") continue;
                 if (f.IsDirectory) normalFiles.Add(f);
             }
             if (normalFiles.Count > 0)
