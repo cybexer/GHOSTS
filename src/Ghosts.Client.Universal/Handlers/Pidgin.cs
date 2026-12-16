@@ -8,8 +8,11 @@ using System.Net.Sockets;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Ghosts.Client.Universal.Infrastructure;
 using Ghosts.Domain;
 using Ghosts.Domain.Code;
+using Ghosts.Domain.Messages.MesssagesForServer;
+using MailKit.Security;
 
 namespace Ghosts.Client.Universal.Handlers;
 
@@ -108,7 +111,7 @@ public class Pidgin(Timeline timeline, TimelineHandler handler, CancellationToke
             if (string.IsNullOrEmpty(xmppServer) || string.IsNullOrEmpty(xmppUsername) ||
                 string.IsNullOrEmpty(xmppPassword) || string.IsNullOrEmpty(xmppDomain))
             {
-                _log.Error("Pidgin:: Missing required XMPP configuration (xmpp-server, xmpp-username, xmpp-password, xmpp-domain).");
+                ReportError(Handler.HandlerType.ToString(), ErrorCode.HandlerCrashed, "Missing required XMPP configuration (xmpp-server, xmpp-username, xmpp-password, xmpp-domain)");
                 return Task.CompletedTask;
             }
 
@@ -150,7 +153,7 @@ public class Pidgin(Timeline timeline, TimelineHandler handler, CancellationToke
                     }
                     catch (Exception e)
                     {
-                        _log.Error($"Pidgin:: Failed to send message to {target}: {e.Message}");
+                        ReportError(Handler.HandlerType.ToString(), ErrorClassifier.FromException(e, ErrorCode.ConnectionFailed), e.Message, target);
                     }
 
                     if (i < numMessages - 1)
@@ -172,6 +175,7 @@ public class Pidgin(Timeline timeline, TimelineHandler handler, CancellationToke
         catch (Exception e)
         {
             _log.Error(e);
+            ReportError(Handler.HandlerType.ToString(), ErrorClassifier.FromException(e, ErrorCode.HandlerCrashed), e.Message);
         }
 
         return Task.CompletedTask;
@@ -198,8 +202,7 @@ public class Pidgin(Timeline timeline, TimelineHandler handler, CancellationToke
 
             if (!tlsResponse.Contains("<proceed", StringComparison.OrdinalIgnoreCase))
             {
-                _log.Error("Pidgin:: STARTTLS not supported or rejected by server. Aborting connection (TLS required).");
-                return;
+                throw new IOException("STARTTLS not supported or rejected by server (TLS required)");
             }
 
             // Upgrade to TLS
@@ -222,8 +225,7 @@ public class Pidgin(Timeline timeline, TimelineHandler handler, CancellationToke
 
         if (!authResponse.Contains("<success", StringComparison.OrdinalIgnoreCase))
         {
-            _log.Error("Pidgin:: SASL authentication failed.");
-            return;
+            throw new AuthenticationException("SASL authentication failed");
         }
 
         // Re-open stream after auth
