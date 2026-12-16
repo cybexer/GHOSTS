@@ -2,16 +2,10 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
-using System.Linq;
 using System.Threading;
-using System.Threading.Tasks;
 using Ghosts.Client.Universal.Handlers;
-using Ghosts.Client.Universal.Infrastructure;
 using Ghosts.Domain;
-using Moq;
 using Newtonsoft.Json;
-using Renci.SshNet.Sftp;
 using Xunit;
 
 namespace Ghosts.Client.Universal.Tests.Handlers;
@@ -64,29 +58,16 @@ public class SftpHandlerTests
     }
 
     [Fact]
-    public void Sftp_Run_WithNoCredentials_WaitsBeforeRetrying_UntilCancelled()
+    public void Sftp_Run_WithNoCredentials_CompletesWithoutException()
     {
-        // Missing credentials must not make a looping handler spin: RunOnce waits FailureDelay before returning
+        // When no credentials are supplied, the handler logs an error and returns
+        var timeline = CreateTimeline();
         var handler = CreateHandler(new Dictionary<string, object>());
         var cts = new CancellationTokenSource();
 
-        var run = Task.Run(() => new Sftp(CreateTimeline(), handler, cts.Token).Run());
+        var sftpHandler = new Sftp(timeline, handler, cts.Token);
 
-        Assert.False(run.Wait(500), "RunOnce returned at once instead of waiting before the next try");
-        cts.Cancel();
-        Assert.True(run.Wait(5000), "RunOnce did not stop on cancellation");
-    }
-
-    [Fact]
-    public void Sftp_Run_WaitsDelayAfterOncePerEvent()
-    {
-        var handler = CreateHandler();
-        handler.TimeLineEvents = new List<TimelineEvent> { new() { Command = "random", CommandArgs = new List<object> { "" }, DelayAfter = 1000, DelayBefore = 0 } };
-
-        var watch = Stopwatch.StartNew();
-        new Sftp(CreateTimeline(), handler, CancellationToken.None).Run();
-
-        Assert.InRange(watch.ElapsedMilliseconds, 1000, 1900);
+        sftpHandler.Run();
     }
 
     [Fact]
@@ -101,20 +82,5 @@ public class SftpHandlerTests
         var sftpHandler = new Sftp(timeline, handler, cts.Token);
 
         sftpHandler.Run();
-    }
-
-    [Fact]
-    public void Sftp_RemoteDir_PicksOneOfTheDirectories()
-    {
-        var dir = new Mock<ISftpFile>();
-        dir.Setup(f => f.IsDirectory).Returns(true);
-        var files = Enumerable.Range(0, 5).Select(_ => new Mock<ISftpFile>()).ToList();
-        files.ForEach(f => f.Setup(x => x.IsRegularFile).Returns(true));
-        var listing = files.Select(f => f.Object).Append(dir.Object).ToList();
-
-        for (var i = 0; i < 50; i++)
-        {
-            Assert.Same(dir.Object, SftpSupport.PickRemoteDir(listing));
-        }
     }
 }

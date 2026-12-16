@@ -37,17 +37,6 @@ public class Print(Timeline entireTimeline, TimelineHandler timelineHandler, Can
         return Task.CompletedTask;
     }
 
-    internal static ProcessStartInfo PrintStartInfo(string fileName)
-    {
-        var info = new ProcessStartInfo();
-        info.Verb = "print";
-        info.UseShellExecute = true;
-        info.FileName = fileName;
-        info.CreateNoWindow = true;
-        info.WindowStyle = ProcessWindowStyle.Hidden;
-        return info;
-    }
-
     public void ProcessCommand(TimelineHandler handler, TimelineEvent timelineEvent, string command)
     {
         if (Token.WaitHandle.WaitOne(1000)) Token.ThrowIfCancellationRequested();
@@ -56,8 +45,14 @@ public class Print(Timeline entireTimeline, TimelineHandler timelineHandler, Can
         {
             foreach (var fileToPrint in timelineEvent.CommandArgs)
             {
+                var info = new ProcessStartInfo();
+                info.Verb = "print";
+                info.FileName = fileToPrint.ToString();
+                info.CreateNoWindow = true;
+                info.WindowStyle = ProcessWindowStyle.Hidden;
+
                 var process = new Process();
-                process.StartInfo = PrintStartInfo(fileToPrint.ToString());
+                process.StartInfo = info;
                 var started = DateTime.UtcNow;
                 process.Start();
                 var processId = process.Id;

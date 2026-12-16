@@ -190,10 +190,7 @@ public class Orchestrator
             _ => type.ToString()
         };
         var typeName = $"Ghosts.Client.Universal.Handlers.{className}";
-        // Some handler classes carry a Handler suffix (ExcelHandler, PowerPointHandler, LightWordHandler).
-        var handlerType = Type.GetType(typeName) ?? Type.GetType($"{typeName}Handler")
-            // The Light handlers are nested in LightHandlers (LightHandlers.LightWordHandler).
-            ?? Type.GetType($"Ghosts.Client.Universal.Handlers.LightHandlers+{className}Handler");
+        var handlerType = Type.GetType(typeName);
 
         if (handlerType == null)
         {

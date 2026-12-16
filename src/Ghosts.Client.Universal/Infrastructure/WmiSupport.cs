@@ -26,7 +26,7 @@ namespace Ghosts.Client.Universal.Infrastructure
         private string _username;
         private string _password;
         private SecureString _securepassword;
-        internal bool failconnect = false;
+        private bool failconnect = false;
 
 
         public static readonly Logger Log = LogManager.GetCurrentClassLogger();
@@ -75,7 +75,6 @@ namespace Ghosts.Client.Universal.Infrastructure
         }
         public void Connect()
         {
-            failconnect = false;
             try
             {
                 try
