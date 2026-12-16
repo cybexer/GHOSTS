@@ -10,7 +10,6 @@ using Ghosts.Client.Infrastructure;
 using Ghosts.Client.Universal.Infrastructure;
 using Ghosts.Domain.Code;
 using Ghosts.Domain.Code.Helpers;
-using Ghosts.Domain.Messages.MesssagesForServer;
 using Newtonsoft.Json;
 
 namespace Ghosts.Client.Universal.Handlers;
@@ -18,8 +17,6 @@ namespace Ghosts.Client.Universal.Handlers;
 public class Excel(Timeline entireTimeline, TimelineHandler timelineHandler, CancellationToken cancellationToken)
     : BaseHandler(entireTimeline, timelineHandler, cancellationToken)
 {
-    internal const int PdfFormat = 0; // xlTypePDF
-
     protected override Task RunOnce()
     {
         if (!OperatingSystem.IsWindows())
@@ -212,7 +209,7 @@ public class Excel(Timeline entireTimeline, TimelineHandler timelineHandler, Can
                     if (string.IsNullOrEmpty(document.Path))
                     {
                         document.SaveAs(path);
-                        //FileListing.Add(path, handler.HandlerType);
+                        FileListing.Add(path, handler.HandlerType, Token);
                         _log.Trace($"{handler.HandlerType} saving new file: {path}");
                     }
                     else
@@ -237,7 +234,7 @@ public class Excel(Timeline entireTimeline, TimelineHandler timelineHandler, Can
                             ? $"{defaultSaveDirectory}\\{RandomFilename.Generate()}.pdf"
                             : path.Replace(".xlsx", ".pdf");
                         // Save document into PDF Format
-                        document.ExportAsFixedFormat(PdfFormat,
+                        document.ExportAsFixedFormat(0, //0 = xlTypePDF
                             pdfFileName);
                         // end save as pdf
 
@@ -249,7 +246,7 @@ public class Excel(Timeline entireTimeline, TimelineHandler timelineHandler, Can
                             Trackable = timelineEvent.TrackableId,
                             StartedUtc = started
                         });
-                        //FileListing.Add(pdfFileName, handler.HandlerType);
+                        FileListing.Add(pdfFileName, handler.HandlerType, Token);
                     }
 
                     if (_random.Next(100) < 50)
@@ -261,7 +258,6 @@ public class Excel(Timeline entireTimeline, TimelineHandler timelineHandler, Can
                         _log.Trace($"Sleep after for {timelineEvent.DelayAfterActual}");
                         if (Token.WaitHandle.WaitOne(timelineEvent.DelayAfterActual.GetSafeSleepTime(writeSleep))) Token.ThrowIfCancellationRequested();
                     }
-
                 }
                 catch (Exception e)
                 {
@@ -273,7 +269,6 @@ public class Excel(Timeline entireTimeline, TimelineHandler timelineHandler, Can
                     }
                     _log.Error($"Excel handler exception: {e}");
                     failed = true;
-                    ReportError(handler.HandlerType.ToString(), ErrorClassifier.FromException(e, ErrorCode.HandlerCrashed), e.Message);
                 }
                 finally
                 {

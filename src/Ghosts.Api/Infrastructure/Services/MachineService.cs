@@ -62,6 +62,13 @@ namespace Ghosts.Api.Infrastructure.Services
         public async Task<FindMachineResponse> FindOrCreate(HttpContext httpContext, CancellationToken ct)
         {
             var httpHeadersMachine = WebRequestReader.GetMachine(httpContext);
+            // Without a name there is nothing to match or update by: a request carrying only ghosts-id would
+            // otherwise blank the stored name, FQDN, IP and user of that machine.
+            if (string.IsNullOrEmpty(httpHeadersMachine.Name))
+            {
+                return new FindMachineResponse { Error = "Invalid machine request" };
+            }
+
             var matchBy = Program.ApplicationSettings.MatchMachinesBy;
             var m = await FindCheckInAsync(_context.Machines, httpHeadersMachine, matchBy, ct);
 
@@ -69,7 +76,7 @@ namespace Ghosts.Api.Infrastructure.Services
             {
                 // Two check-ins from a new machine at once (its clientid request and its socket's SendId) both
                 // found nothing and both created a record. Look again under a lock before creating.
-                // ponytail: one lock per process; several API instances on one database would need a unique index.
+                // One lock per process: several API instances on one database would need a unique index.
                 await CreateLock.WaitAsync(ct);
                 try
                 {
@@ -161,7 +168,7 @@ namespace Ghosts.Api.Infrastructure.Services
                     _ => machines.Where(o => o.Name.ToLower() == value)
                 };
                 // Exercises repeat host names in every team (ws1-1.int.cb01, ws1-1.int.cb02): a record with another FQDN is another machine
-                // ponytail: a machine whose FQDN changes gets a new record unless it sends its stored ghosts-id
+                // A machine whose FQDN changes gets a new record unless it sends its stored ghosts-id
                 if (field != "fqdn" && !string.IsNullOrEmpty(fqdn))
                 {
                     query = query.Where(o => o.FQDN == null || o.FQDN == "" || o.FQDN.ToLower() == fqdn);
@@ -394,19 +401,32 @@ namespace Ghosts.Api.Infrastructure.Services
                 .OrderByDescending(o => o.CreatedUtc).Skip(skip).Take(take).ToListAsync(ct);
         }
 
+        /// <summary>
+        /// Per active machine, handler and code: the count, and the latest message and target. The database groups and counts,
+        /// then only the latest rows are loaded, so a long window over many agents does not load every error.
+        /// </summary>
         public async Task<List<MachineErrorSummary>> GetErrorSummary(int minutes, CancellationToken ct)
         {
             var since = DateTime.UtcNow.AddMinutes(-minutes);
-            // clients send each handler+code+target per timeline at most every 5 minutes, so the window stays small enough to group in memory
-            var errors = await _context.HistoryErrors
+            var errors = _context.HistoryErrors
                 .Where(o => o.CreatedUtc >= since)
-                .Join(_context.Machines.Where(m => m.Status == StatusType.Active), o => o.MachineId, m => m.Id, (o, _) => o)
-                .OrderByDescending(o => o.CreatedUtc)
+                .Join(_context.Machines.Where(m => m.Status == StatusType.Active), o => o.MachineId, m => m.Id, (o, _) => o);
+
+            var groups = await errors
+                .GroupBy(o => new { o.MachineId, o.Handler, o.Code })
+                .Select(g => new { g.Key.MachineId, g.Key.Handler, g.Key.Code, Count = g.Count(), LastSeenUtc = g.Max(o => o.CreatedUtc) })
                 .ToListAsync(ct);
 
-            return errors
-                .GroupBy(o => (o.MachineId, o.Handler, o.Code))
-                .Select(g => new MachineErrorSummary(g.Key.MachineId, g.Key.Handler, g.Key.Code, g.First().Message, g.First().Target, g.Count(), g.First().CreatedUtc))
+            var lastTimes = groups.Select(g => g.LastSeenUtc).Distinct().ToList();
+            // not through the active-machine join: a machine deactivated between the two queries keeps its latest row
+            var latest = await _context.HistoryErrors.Where(o => o.CreatedUtc >= since && lastTimes.Contains(o.CreatedUtc)).ToListAsync(ct);
+
+            return groups
+                .Select(g =>
+                {
+                    var last = latest.First(o => o.MachineId == g.MachineId && o.Handler == g.Handler && o.Code == g.Code && o.CreatedUtc == g.LastSeenUtc);
+                    return new MachineErrorSummary(g.MachineId, g.Handler, g.Code, last.Message, last.Target, g.Count, g.LastSeenUtc);
+                })
                 .OrderByDescending(o => o.LastSeenUtc)
                 .ToList();
         }

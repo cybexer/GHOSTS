@@ -137,7 +137,6 @@ public class Rdp(Timeline entireTimeline, TimelineHandler timelineHandler, Cance
             if (_currentCreds == null)
             {
                 ReportError(Handler.HandlerType.ToString(), ErrorCode.CredentialsMissing, "No credentials supplied, either CredentialsFile or Credentials must be supplied in handler args");
-                if (Token.WaitHandle.WaitOne(FailureDelay)) Token.ThrowIfCancellationRequested();
                 return Task.CompletedTask;
             }
 
@@ -195,8 +194,6 @@ public class Rdp(Timeline entireTimeline, TimelineHandler timelineHandler, Cance
                 if (Token.WaitHandle.WaitOne(Jitter.JitterFactorDelay(timelineEvent.DelayAfterActual, _jitterFactor))) Token.ThrowIfCancellationRequested();
         }
     }
-
-    internal int MouseSleepTime() => Jitter.JitterFactorDelay(_mouseSleepTime, _jitterFactor);
 
     private void ExecuteRdp(TimelineEvent timelineEvent, string command)
     {
@@ -259,7 +256,7 @@ public class Rdp(Timeline entireTimeline, TimelineHandler timelineHandler, Cance
             while (totalTime < _executionTime && !(watchExit && process.HasExited))
             {
                 Token.ThrowIfCancellationRequested();
-                var sleepTime = MouseSleepTime();
+                var sleepTime = Jitter.JitterFactorDelay(_mouseSleepTime, _jitterFactor);
                 if (sleepTime <= 0) sleepTime = 1000;
                 if (Token.WaitHandle.WaitOne(sleepTime)) Token.ThrowIfCancellationRequested();
                 totalTime += sleepTime;
@@ -410,7 +407,7 @@ public class Rdp(Timeline entireTimeline, TimelineHandler timelineHandler, Cance
             while (totalTime <  _executionTime)
             {
                 var started = DateTime.UtcNow;
-                var sleepTime = MouseSleepTime();
+                var sleepTime = Jitter.JitterFactorDelay(_mouseSleepTime, JitterFactor);
                 if (Token.WaitHandle.WaitOne(sleepTime)) Token.ThrowIfCancellationRequested();  
                 totalTime += sleepTime;
                 winHandle = Winuser.FindWindow("TscShellContainerClass", caption);
@@ -461,7 +458,7 @@ public class Rdp(Timeline entireTimeline, TimelineHandler timelineHandler, Cance
             }
             return s;
         }
-        public void checkPasswordPrompt(AutoItX3 au, string password, string username, bool usePasswordOnly)
+        public bool checkPasswordPrompt(AutoItX3 au, string password, string username, bool usePasswordOnly)
         {
             _log.Trace($"RDP:: Checking for password prompt, usePasswordOnly is  {usePasswordOnly}.");
             bool foundWinSecurity = false; 
@@ -572,7 +569,7 @@ public class Rdp(Timeline entireTimeline, TimelineHandler timelineHandler, Cance
 
 
             }
-            return;
+            return winHandle != IntPtr.Zero;
         }
 
  
@@ -622,7 +619,6 @@ public class Rdp(Timeline entireTimeline, TimelineHandler timelineHandler, Cance
         var cmdArgs = choice.Split(charSeparators, 2, StringSplitOptions.None);
         var target = cmdArgs[0];
         _currentTarget = target;
-        string command = $"mstsc /v:{target}";
         var credKey = cmdArgs[1];
         var domain = _currentCreds.GetDomain(credKey);
         var username = _currentCreds.GetUsername(credKey);
@@ -641,29 +637,34 @@ public class Rdp(Timeline entireTimeline, TimelineHandler timelineHandler, Cance
             }
         }
 
-        var processStartInfo = new ProcessStartInfo("cmd.exe")
-        {
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            UseShellExecute = false
-        };
-
         var caption = $"{target} - Remote Desktop Connection";
 
-        using (var process = Process.Start(processStartInfo))
+        using (var process = StartWindowsRdp(target))
         {
             try
             {
                 if (Token.WaitHandle.WaitOne(1000)) Token.ThrowIfCancellationRequested();
                 if (process != null)
                 {
-                    process.StandardInput.WriteLine(command);
-                    process.StandardInput.Close(); // line added to stop process from hanging on ReadToEnd()
                     if (Token.WaitHandle.WaitOne(2000)) Token.ThrowIfCancellationRequested();  //give time for response
-                    checkPasswordPrompt(au, password, username, usePasswordOnly);
+                    //the prompt can take a while to appear, and does not appear at all if credentials are saved
+                    for (var i = 0; i < 30; i++)
+                    {
+                        if (checkPasswordPrompt(au, password, username, usePasswordOnly)) break;
+                        if (Winuser.FindWindow("TscShellContainerClass", caption) != IntPtr.Zero) break;
+                        if (Token.WaitHandle.WaitOne(1000)) Token.ThrowIfCancellationRequested();
+                    }
                     //wait 15 seconds for connection window
                     if (!FindRdpWindow(target, 15))
                     {
+                        // A failure dialog (wrong password, locked account...) uses the same caption as the certificate
+                        // prompt: report it before the keys below dismiss it
+                        if (ErrorClassifier.FromText(DialogText(au)) != null)
+                        {
+                            ReportRdpFailure(au, "Unable to connect to remote desktop");
+                            Cleanup(au, caption, process);
+                            return;
+                        }
                         //may have a certificate problem
                         _log.Trace("RDP:: Unable to find a RDP window, attempting to accept an untrusted certificate");
                         CheckGenericPrompt(au, "{TAB}{TAB}{TAB}{ENTER}");  //this is for a certificate prompt
@@ -704,8 +705,7 @@ public class Rdp(Timeline entireTimeline, TimelineHandler timelineHandler, Cance
     /// </summary>
     private void ReportRdpFailure(AutoItX3 au, string what)
     {
-        var dialog = FindDialogWindow("Remote Desktop Connection");
-        var text = dialog == IntPtr.Zero ? null : au.WinGetText($"[HANDLE:0x{dialog.ToInt64():X}]");
+        var text = DialogText(au);
         var code = ErrorClassifier.FromText(text);
         if (code == null && (Winuser.FindWindow("Credential Dialog Xaml Host", "Windows Security") != IntPtr.Zero
                              || FindDialogWindow("Windows Security") != IntPtr.Zero))
@@ -715,6 +715,13 @@ public class Rdp(Timeline entireTimeline, TimelineHandler timelineHandler, Cance
             text = "Credential prompt shown again, logon failed (wrong password, or account disabled/locked)";
         }
         ReportError(Handler.HandlerType.ToString(), code ?? ErrorCode.ConnectionFailed, $"{what}: {text?.Trim()}", _currentTarget);
+    }
+
+    /// <summary>The text of the mstsc "Remote Desktop Connection" dialog, or null when none is open.</summary>
+    private string DialogText(AutoItX3 au)
+    {
+        var dialog = FindDialogWindow("Remote Desktop Connection");
+        return dialog == IntPtr.Zero ? null : au.WinGetText($"[HANDLE:0x{dialog.ToInt64():X}]");
     }
 
     public bool FindRdpWindow(string target,int timeout)

@@ -1,93 +1,87 @@
 # Blog Helper Configuration
 
-The `blog` command makes a browser handler (`BrowserChrome`, `BrowserFirefox` or `BrowserEdge`) use a Drupal blog: it signs in, then browses, posts, replies to and deletes blog posts. It needs a Drupal 7 site with the Blog module and a user account on it.
 
-## Commands
+The sample configuration below is also available in the [GHOSTS GitHub repository](<https://github.com/cmu-sei/GHOSTS/blob/master/src/Ghosts.Client.Universal/Sample%20Timelines/BrowserChromeBlogDrupal.json>
 
-| Command | What it does |
-|---------|--------------|
-| `blog` | The first `blog` event signs in to the site and does nothing else. Each later `blog` event does one action, chosen at random by the probabilities below. |
+The 'blog' command for a browser handler allows browse/deletion/upload/reply from a blog site.
 
-The `Command` value must match exactly (case-sensitive). Unknown commands are ignored.
+The handlerArgs for the blog command are:
 
-The actions are:
+- "blog-credentials-file": `json credentials file path`,  required, credentials file, see SSh.json sample handler for format
+- "blog-credentials": embedded credentials instead of an external file, see documentation below.
+- "blog-deletion-probability": <0-100 integer>, default  0, probability to delete a blog post
+- "blog-upload-probability": <0-100 integer>, default 0 , probability to upload a blog post
+- "blog-reply-probability": <0-100 integer>, default 0 , probability to reply to a random blog post
+- "blog-browse-probability": <0-100 integer>, default 0, probability to browse to a random blog post
+- "blog-version": "drupal",  -- version, required, only drupal is currrently supported, tested with version 7
 
-| Action | What it does | Reported as |
-|--------|--------------|-------------|
-| browse | Opens `<site>/blog`, goes to a random page of posts and opens a random post. | `download` |
-| upload | Opens `<site>/node/add/blog` and posts a random entry from the blog content file. | `upload` |
-| reply | Browses to a random post and adds a comment from the blog reply file. | `reply` |
-| delete | Browses to a random post and deletes it through its Edit tab. The user must be allowed to delete other users' posts. | `delete` |
+Sum of browse+deletion+upload+reply <= 100
 
-## CommandArgs
+The CommandArgs are strings of the form "key:value", supported args are:
 
-CommandArgs are `key:value` strings. They are read once, on the first `blog` event.
+- site:`blog site`   -- required
+- credentialKey:`credential key contained in the credential file`
 
-| CommandArg | Required | Meaning |
-|------------|----------|---------|
-| `site:<url>` | yes | The blog's base URL, for example `site:http://blog.example.com`. It is lower-cased, and `http://` is added if no scheme is given. |
-| `credentialKey:<key>` | yes | The key of the credential to sign in with. |
+A handler can only browse a single blog site. The username, password specified by the credentialKey are used to login into the site.
 
-If either is missing, or the key is not in the credentials, the `blog` command stops for the rest of this browser session.
+Under drupal, it assumed that all users have the capabilty to delete all blogs, even other user's blogs.
 
-## HandlerArgs
+Default content in config directory is blog-content.csv, default reply content is blog-reply.csv
 
-| Key | Type | Default | Effect |
-|-----|------|---------|--------|
-| `blog-version` | string | required | Must be `"drupal"`. With any other value, or none, `blog` does nothing. |
-| `blog-browse-probability` | 0-100 | off | Chance (%) of browse. |
-| `blog-upload-probability` | 0-100 | off | Chance (%) of upload. |
-| `blog-reply-probability` | 0-100 | off | Chance (%) of reply. |
-| `blog-deletion-probability` | 0-100 | off | Chance (%) of delete. |
-| `blog-credentials` | object | none | Inline credentials (see below). |
-| `blog-credentials-file` | string | none | Path to a JSON file with the credentials. `blog-credentials` wins if both are set. |
-| `delay-jitter` | 0-50 | 0 | Varies `DelayAfter` by up to ± this percent. Other values become 0. |
-
-Set all four probabilities. If they add up to more than 100, or to 0, `blog` does nothing. If they add up to less than 100, the remaining chance is an event with no action. Values outside 0-100 become 0.
-
-Credentials format (the password is base64-encoded UTF-8):
+This content can be overridden in `application.{json|yaml}` by the 'BlogContent', 'BlogReply' fields.
 
 ```json
-{"Version": "1", "Data": {"bloguser": {"username": "jdoe", "password": "cGFzc3dvcmQ="}}}
+  "Content": {
+      "EmailContent": "",
+      "EmailReply": "",
+      "EmailDomain": "",
+      "EmailOutside": "",
+      "BlogContent": "",
+      "BlogReply": "",
+      "FileNames": "",
+      "Dictionary": ""
+    },
 ```
 
-`DelayBefore` and `DelayAfter` are in milliseconds. Each is a number or `{"random": true, "min": 1000, "max": 5000}`; a string becomes 0.
-
-## Example
+The timeline configuration looks like this:
 
 ```json
 {
+  "Status": "Run",
   "TimeLineHandlers": [
     {
       "HandlerType": "BrowserChrome",
+      "HandlerArgs": {
+        "isheadless": "false",
+        "blockimages": "true",
+        "blockstyles": "true",
+        "blockflash": "true",
+        "blockscripts": "true",
+        "stickiness": 75,
+        "stickiness-depth-min": 5,
+        "stickiness-depth-max": 10000,
+        "incognito": "true",
+        "blog-credentials-file": "c:\\ghosts_data\\blog_creds.json",
+        "blog-deletion-probability": 0,
+        "blog-upload-probability": 0,
+        "blog-browse-probability": 0,
+        "blog-reply-probability": 100,
+        "blog-version": "drupal"
+
+      },
       "Initial": "about:blank",
       "UtcTimeOn": "00:00:00",
       "UtcTimeOff": "24:00:00",
-      "Loop": true,
-      "HandlerArgs": {
-        "isheadless": "true",
-        "blog-version": "drupal",
-        "blog-browse-probability": 40,
-        "blog-upload-probability": 25,
-        "blog-reply-probability": 25,
-        "blog-deletion-probability": 10,
-        "delay-jitter": 20,
-        "blog-credentials": {
-          "Version": "1",
-          "Data": {
-            "bloguser": {"username": "jdoe", "password": "cGFzc3dvcmQ="}
-          }
-        }
-      },
+      "Loop": "True",
       "TimeLineEvents": [
         {
           "Command": "blog",
           "CommandArgs": [
-            "site:http://blog.example.com",
-            "credentialKey:bloguser"
+            "site:http://www.netexhsv.com:8080",
+            "credentialKey:credkey1"
           ],
-          "DelayBefore": 0,
-          "DelayAfter": 60000
+          "DelayAfter": 10000,
+          "DelayBefore": 0
         }
       ]
     }
@@ -95,8 +89,62 @@ Credentials format (the password is base64-encoded UTF-8):
 }
 ```
 
-## Notes
+Instead of using an external credentials file specified by the `HandlerArgs[blog-credentials-file]` key, the credentials can be placed directly in the timeline using the `HandlerArgs[blog-credentials]` key as shown below:
 
-- One handler uses one blog site. Use another handler for another site.
-- Sign-in uses the login form on the site's front page. If sign-in fails, `blog` stops for the rest of this browser session.
-- Post content comes from `config/blog-content.csv`: one post per line, `Id|Subject|Body`. Replies come from `config/blog-reply.csv`: one reply per line. A literal `\n` in either file becomes a line break. Other files can be set with `Content.BlogContent` and `Content.BlogReply` in `application.json`.
+```json
+{
+  "Status": "Run",
+  "TimeLineHandlers": [
+    {
+      "HandlerType": "BrowserChrome",
+      "HandlerArgs": {
+        "isheadless": "false",
+        "blockimages": "true",
+        "blockstyles": "true",
+        "blockflash": "true",
+        "blockscripts": "true",
+        "stickiness": 75,
+        "stickiness-depth-min": 5,
+        "stickiness-depth-max": 10000,
+        "incognito": "true",
+        "blog-credentials": {
+          "Version": "1.0",
+          "Data": {
+            "credkey1": {"username":"user1","password":"pw1base64"},
+            "credkey2": {"username":"user2","password":"pw2base64"},
+              ....
+             "credkeyN": {"username":"userN","password":"pwNbase64"},
+          }
+        },
+        "blog-deletion-probability": 0,
+        "blog-upload-probability": 0,
+        "blog-browse-probability": 0,
+        "blog-reply-probability": 100,
+        "blog-version": "drupal"
+
+      },
+      "Initial": "about:blank",
+      "UtcTimeOn": "00:00:00",
+      "UtcTimeOff": "24:00:00",
+      "Loop": "True",
+      "TimeLineEvents": [
+        {
+          "Command": "blog",
+          "CommandArgs": [
+            "site:http://www.netexhsv.com:8080",
+            "credentialKey:credkey1"
+          ],
+          "DelayAfter": 10000,
+          "DelayBefore": 0
+        }
+      ]
+    }
+  ]
+}
+```
+
+Placing the credentials directly in the timeline is a better approach if the GhostsApi server is used to update the timeline as this makes the timeline self-contained.
+
+
+
+

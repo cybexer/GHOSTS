@@ -39,9 +39,9 @@ public class HandlerResolutionTests
     {
         var timeline = CreateTimeline();
         var handler = CreateHandler(handlerType);
-        var cts = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+        var cts = new CancellationTokenSource();
 
-        // These handlers resolve and complete (missing credentials: Ssh/Sftp wait before retrying until cancelled)
+        // These handlers resolve and complete (returning early due to missing credentials)
         var task = Orchestrator.RunHandler(handlerType, timeline, handler, cts.Token);
         Assert.NotNull(task);
         await task; // Should complete without throwing
@@ -92,17 +92,19 @@ public class HandlerResolutionTests
     }
 
     [Theory]
+    [InlineData(HandlerType.Excel)]
+    [InlineData(HandlerType.PowerPoint)]
     [InlineData(HandlerType.LightWord)]
     [InlineData(HandlerType.LightExcel)]
     [InlineData(HandlerType.LightPowerPoint)]
-    public void RunHandler_ResolvesLightHandlers(HandlerType handlerType)
+    public async Task RunHandler_OfficeHandlerNames_ResolveWithoutStartingOffice(HandlerType handlerType)
     {
         using var cts = new CancellationTokenSource();
-        cts.Cancel(); // resolve and construct only: the task of a cancelled token never runs the handler
+        cts.Cancel();
 
-        var ex = Record.Exception(() => { _ = Orchestrator.RunHandler(handlerType, CreateTimeline(), CreateHandler(handlerType), cts.Token); });
+        var task = Orchestrator.RunHandler(handlerType, CreateTimeline(), CreateHandler(handlerType), cts.Token);
 
-        Assert.Null(ex);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
     }
 
     [Fact]

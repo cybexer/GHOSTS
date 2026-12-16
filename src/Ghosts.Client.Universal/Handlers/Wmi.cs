@@ -94,7 +94,6 @@ public class Wmi(Timeline entireTimeline, TimelineHandler timelineHandler, Cance
             if (_currentCreds == null)
             {
                 ReportError(Handler.HandlerType.ToString(), ErrorCode.CredentialsMissing, "No credentials supplied, either CredentialsFile or Credentials must be supplied in handler args");
-                if (Token.WaitHandle.WaitOne(FailureDelay)) Token.ThrowIfCancellationRequested();
                 return Task.CompletedTask;
             }
 
@@ -138,6 +137,9 @@ public class Wmi(Timeline entireTimeline, TimelineHandler timelineHandler, Cance
                     if (!string.IsNullOrEmpty(cmd.ToString()))
                     {
                         ExecuteWmi(timelineEvent, cmd.ToString());
+                    }
+                    if (timelineEvent.DelayAfterActual > 0) {
+                        if (Token.WaitHandle.WaitOne(Jitter.JitterFactorDelay(timelineEvent.DelayAfterActual, _jitterFactor))) Token.ThrowIfCancellationRequested();
                     }
                     break;
             }
@@ -269,7 +271,7 @@ public class Wmi(Timeline entireTimeline, TimelineHandler timelineHandler, Cance
     }
 
     // This uses Python impacket/wmiquery.py , checks that wmiquery.py is on the path before executing
-    // The wmiQuery string can be one of the predefined strings used in Ghosts.Client.Windows wmiquery,
+    // The wmiQuery string can be one of the predefined query names,
     // or it can be a raw query string that is just passed directly to wmiquery.py
 
     private void RunWmiQueryCommand(string host, string domain, string username, string password, string wmiQuery)

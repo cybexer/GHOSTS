@@ -9,6 +9,7 @@ using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
+using Ghosts.Client.Infrastructure;
 using Ghosts.Client.Universal.Handlers;
 using Ghosts.Client.Universal.Infrastructure;
 using Ghosts.Domain.Code;
@@ -180,7 +181,14 @@ public class Orchestrator
     public static Task RunHandler(HandlerType type, Timeline timeline, TimelineHandler handler, CancellationToken token)
     {
         // The HandlerType enum name does not always match the handler class name (e.g. Command -> Cmd).
-        var className = type == HandlerType.Command ? "Cmd" : type.ToString();
+        var className = type switch
+        {
+            HandlerType.Command => "Cmd",
+            HandlerType.LightWord => "LightHandlers+LightWordHandler",
+            HandlerType.LightExcel => "LightHandlers+LightExcelHandler",
+            HandlerType.LightPowerPoint => "LightHandlers+LightPowerPointHandler",
+            _ => type.ToString()
+        };
         var typeName = $"Ghosts.Client.Universal.Handlers.{className}";
         // Some handler classes carry a Handler suffix (ExcelHandler, PowerPointHandler, LightWordHandler).
         var handlerType = Type.GetType(typeName) ?? Type.GetType($"{typeName}Handler")
@@ -233,6 +241,8 @@ public class Orchestrator
             try
             {
                 _log.Trace("SafetyNet loop beginning");
+
+                FileListing.FlushList();
 
                 foreach (var handler in timeline.TimeLineHandlers)
                 {

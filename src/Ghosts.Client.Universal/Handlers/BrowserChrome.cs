@@ -9,7 +9,6 @@ using Ghosts.Client.Universal.TimelineManager;
 using Ghosts.Domain;
 using Ghosts.Domain.Code;
 using Ghosts.Domain.Code.Helpers;
-using Ghosts.Domain.Messages.MesssagesForServer;
 using Newtonsoft.Json.Linq;
 using OpenQA.Selenium;
 using OpenQA.Selenium.Chrome;
@@ -24,13 +23,12 @@ namespace Ghosts.Client.Universal.Handlers;
         protected override Task RunOnce()
         {
             BrowserType = HandlerType.BrowserChrome;
-            var started = false;
+            PrepareNewBrowser();
             var failed = false;
             try
             {
                 using (Driver = GetDriver(this.Handler, out var processId))
                 {
-                    started = true;
                     base.Driver = Driver;
                     ProcessId = processId;
 
@@ -51,7 +49,7 @@ namespace Ghosts.Client.Universal.Handlers;
 
                     if (this.Handler.Loop)
                     {
-                        while (true)
+                        while (!Restart)
                         {
                             if (Driver.CurrentWindowHandle == null)
                             {
@@ -79,7 +77,6 @@ namespace Ghosts.Client.Universal.Handlers;
             catch (Exception e)
             {
                 failed = true;
-                if (!started) ReportError(BrowserType.ToString(), ErrorClassifier.FromException(e, ErrorCode.HandlerCrashed), $"Chrome could not start: {e.Message}");
                 _log.Error(e);
             }
             finally
@@ -117,7 +114,7 @@ namespace Ghosts.Client.Universal.Handlers;
         }
 
         
-        internal static ChromeOptions GetOptions(TimelineHandler handler)
+        internal static IWebDriver GetDriver(TimelineHandler handler, out int? processId)
         {
             var options = new ChromeOptions();
             options.AddArguments("disable-infobars");
@@ -176,7 +173,7 @@ namespace Ghosts.Client.Universal.Handlers;
 
                 if (handler.HandlerArgs.ContainsKeyWithOption("blockimages", "true"))
                 {
-                    options.AddUserProfilePreference("profile.managed_default_content_settings.images", 2);
+                    options.AddLocalStatePreference("profile.managed_default_content_settings.images", 2);
                 }
 
                 if (handler.HandlerArgs.ContainsKeyWithOption("blockflash", "true"))
@@ -186,7 +183,7 @@ namespace Ghosts.Client.Universal.Handlers;
 
                 if (handler.HandlerArgs.ContainsKeyWithOption("blockscripts", "true"))
                 {
-                    options.AddUserProfilePreference("profile.managed_default_content_settings.javascript", 2);
+                    options.AddLocalStatePreference("profile.managed_default_content_settings.javascript", 1);
                 }
 
                 if (handler.HandlerArgs.ContainsKey("ua-string"))
@@ -200,7 +197,7 @@ namespace Ghosts.Client.Universal.Handlers;
                             options.AddArgument($"--user-agent={UserAgentManager.GetBrowserSpecific("chrome")}");
                             break;
                         default:
-                            options.AddArgument($"--user-agent={handler.HandlerArgs["ua-string"]}");
+                            options.AddArgument($"--user-agent={handler.HandlerArgs["ua-string"].ToString() ?? string.Empty}");
                             break;
                     }
                 }
@@ -241,12 +238,6 @@ namespace Ghosts.Client.Universal.Handlers;
             options.AddArguments("--safebrowsing-disable-download-protection");
             options.AddArguments("--safebrowsing-disable-extension-blacklist");
 
-            return options;
-        }
-
-        internal static IWebDriver GetDriver(TimelineHandler handler, out int? processId)
-        {
-            var options = GetOptions(handler);
             if (!string.IsNullOrEmpty(Program.Configuration.ChromeExtensions))
             {
                 options.AddArguments($"--load-extension={Program.Configuration.ChromeExtensions}");

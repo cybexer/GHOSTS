@@ -79,11 +79,11 @@ public class Curl(Timeline entireTimeline, TimelineHandler timelineHandler, Canc
             switch (timelineEvent.Command)
             {
                 default:
-                    ProcessCommand(timelineEvent.Command);
+                    ProcessCommand(timelineEvent.Command, timelineEvent.TrackableId);
 
                     foreach (var cmd in timelineEvent.CommandArgs.Where(cmd => !string.IsNullOrEmpty(cmd.ToString())))
                     {
-                        ProcessCommand(cmd.ToString());
+                        ProcessCommand(cmd.ToString(), timelineEvent.TrackableId);
                     }
 
                     break;
@@ -96,7 +96,7 @@ public class Curl(Timeline entireTimeline, TimelineHandler timelineHandler, Canc
         }
     }
 
-    private void ProcessCommand(string command, bool deepBrowse = true)
+    private void ProcessCommand(string command, string trackable)
     {
         try
         {
@@ -105,7 +105,7 @@ public class Curl(Timeline entireTimeline, TimelineHandler timelineHandler, Canc
             try
             {
                 var uri = new Uri(escapedArgs);
-                _currentHost = uri.GetLeftPart(UriPartial.Authority);
+                _currentHost = $"{uri.Scheme}://{uri.Host}";
             }
             catch (Exception e)
             {
@@ -113,7 +113,6 @@ public class Curl(Timeline entireTimeline, TimelineHandler timelineHandler, Canc
                 {
                     throw;
                 }
-                _currentHost = null; // not a bare URL: no base to follow links from
                 _log.Debug(e);
             }
 
@@ -144,8 +143,8 @@ public class Curl(Timeline entireTimeline, TimelineHandler timelineHandler, Canc
                 Result += p.StandardOutput.ReadToEnd();
             }
 
-            Report(new ReportItem { Handler = HandlerType.Curl.ToString(), Command = escapedArgs, Result = Result, StartedUtc = started, ProcessId = p.Id });
-            if (deepBrowse) DeepBrowse();
+            Report(new ReportItem { Handler = HandlerType.Curl.ToString(), Command = escapedArgs, Trackable = trackable, Result = Result, StartedUtc = started, ProcessId = p.Id });
+            DeepBrowse(trackable);
         }
         catch (Exception e)
         {
@@ -160,9 +159,9 @@ public class Curl(Timeline entireTimeline, TimelineHandler timelineHandler, Canc
     /// <summary>
     /// continued browse on this site...
     /// </summary>
-    private void DeepBrowse()
+    private void DeepBrowse(string trackable)
     {
-        if (_stickiness <= 0 || _currentHost == null) return;
+        if (_stickiness <= 0) return;
         var random = new Random();
         if (random.Next(100) >= _stickiness) return;
 
@@ -183,7 +182,6 @@ public class Curl(Timeline entireTimeline, TimelineHandler timelineHandler, Canc
                 }
 
                 var linkManager = new LinkManager(0);
-                linkManager.SetCurrent(new Uri(_currentHost));
                 foreach (var node in nodes)
                 {
                     if (!node.HasAttributes
@@ -217,7 +215,7 @@ public class Curl(Timeline entireTimeline, TimelineHandler timelineHandler, Canc
                 if (!string.IsNullOrEmpty(href))
                 {
                     Result = "";
-                    ProcessCommand(href, false);
+                    ProcessCommand(href, trackable);
                 }
             }
             catch (Exception e)

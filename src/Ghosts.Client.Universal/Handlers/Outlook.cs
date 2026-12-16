@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -24,8 +25,9 @@ namespace Ghosts.Client.Universal.Handlers;
 
 /// <summary>
 /// Sends and reads email over SMTP/IMAP. Commands: reply, read, download, anything else sends.
-/// download: ["subject contains", "from contains or empty", "attachment file name or *", "destination folder"]
-/// saves that attachment of the most recently received INBOX email that matches into the folder, without overwriting.
+/// download: ["subject contains", "from contains or empty", "attachment file name or *", "destination folder", optional "open"]
+/// saves that attachment of the most recently received INBOX email that matches into the folder, without overwriting,
+/// and with "open" starts it with its default program.
 /// </summary>
 public class Outlook(Timeline timeline, TimelineHandler handler, CancellationToken token)
     : BaseHandler(timeline, handler, token)
@@ -37,7 +39,6 @@ public class Outlook(Timeline timeline, TimelineHandler handler, CancellationTok
             string.IsNullOrWhiteSpace(smtpHostObj?.ToString()))
         {
             ReportError(Handler.HandlerType.ToString(), ErrorCode.HandlerCrashed, "smtp-host is not set in the timeline's handlerArgs");
-            await Task.Delay(FailureDelay, Token);
             return;
         }
 
@@ -110,13 +111,21 @@ public class Outlook(Timeline timeline, TimelineHandler handler, CancellationTok
             {
                 _log.Error($"Outlook handler error during {timelineEvent.Command}: {e}");
                 ReportError(Handler.HandlerType.ToString(), ErrorClassifier.FromException(e, ErrorCode.HandlerCrashed),
-                    $"{timelineEvent.Command}: {e.Message}", smtpHost);
+                    $"{timelineEvent.Command}: {e.Message}", ErrorTarget(timelineEvent.Command, smtpHost, imapHost));
             }
 
             if (timelineEvent.DelayAfterActual > 0)
                 Thread.Sleep(Jitter.JitterFactorDelay(timelineEvent.DelayAfterActual, jitterFactor));
         }
     }
+
+    /// <summary>The server a command talks to: IMAP for read, both for reply (it reads over IMAP, then sends over SMTP), SMTP otherwise.</summary>
+    internal static string ErrorTarget(string command, string smtpHost, string imapHost) => command?.ToUpper() switch
+    {
+        "READ" => imapHost,
+        "REPLY" when imapHost != smtpHost => $"{imapHost}, {smtpHost}",
+        _ => smtpHost
+    };
 
     private async Task HandleSend(string smtpHost, int smtpPort, bool smtpUseSsl,
         string username, string password, TimelineEvent timelineEvent)
@@ -268,7 +277,7 @@ public class Outlook(Timeline timeline, TimelineHandler handler, CancellationTok
         var inbox = imap.Inbox;
         await inbox.OpenAsync(FolderAccess.ReadWrite, Token);
 
-        // ponytail: fetches every envelope in INBOX; switch to a server-side SEARCH if NPC inboxes get large
+        // Fetches every envelope in INBOX; a server-side SEARCH would scale better for large inboxes
         var summaries = await inbox.FetchAsync(0, -1, MessageSummaryItems.UniqueId | MessageSummaryItems.Envelope, Token);
         var uid = NewestMatch(summaries, Arg(0), Arg(1)).UniqueId;
         var message = await inbox.GetMessageAsync(uid, Token);
@@ -280,12 +289,16 @@ public class Outlook(Timeline timeline, TimelineHandler handler, CancellationTok
         await inbox.AddFlagsAsync(uid, MessageFlags.Seen, true, Token);
         await imap.DisconnectAsync(true, Token);
 
-        _log.Trace($"Outlook downloaded {path} from {message.Subject}");
+        var open = string.Equals(Arg(4), "open", StringComparison.OrdinalIgnoreCase);
+        if (open)
+            Process.Start(OpenStartInfo(path))?.Dispose();
+
+        _log.Trace($"Outlook downloaded {path} from {message.Subject}{(open ? " and opened it" : "")}");
         Report(new ReportItem
         {
             Handler = Handler.HandlerType.ToString(),
             Command = timelineEvent.Command,
-            Arg = $"{message.Subject} -> {path}",
+            Arg = $"{message.Subject} -> {path}{(open ? " (opened)" : "")}",
             Trackable = timelineEvent.TrackableId,
             StartedUtc = started
         });
@@ -308,7 +321,7 @@ public class Outlook(Timeline timeline, TimelineHandler handler, CancellationTok
     }
 
     /// <summary>The subject and sender to match: read's args 0 and 1, reply's args 8 and 9 (after its send args).</summary>
-    internal static (string Subject, string From) MatchFilter(string command, System.Collections.Generic.List<object> commandArgs)
+    internal static (string Subject, string From) MatchFilter(string command, List<object> commandArgs)
     {
         var first = string.Equals(command, "reply", StringComparison.OrdinalIgnoreCase) ? 8 : 0;
         string Arg(int i) => commandArgs?.ElementAtOrDefault(i)?.ToString() ?? string.Empty;
@@ -333,6 +346,9 @@ public class Outlook(Timeline timeline, TimelineHandler handler, CancellationTok
                    string.Equals(a.ContentDisposition?.FileName ?? a.ContentType.Name, fileName, StringComparison.OrdinalIgnoreCase))
                ?? throw new FileNotFoundException($"no attachment '{fileName}' in '{message.Subject}'");
     }
+
+    /// <summary>Starts the file with the program the OS associates with its extension; an executable runs itself.</summary>
+    internal static ProcessStartInfo OpenStartInfo(string path) => new(path) { UseShellExecute = true };
 
     internal static async Task SaveAttachment(MimeEntity attachment, string path, CancellationToken token)
     {
@@ -369,12 +385,12 @@ public class Outlook(Timeline timeline, TimelineHandler handler, CancellationTok
             name = "attachment";
 
         var path = Path.Combine(folder, name);
-        for (var i = 1; File.Exists(path); i++)
+        for (var i = 1; File.Exists(path) || Directory.Exists(path); i++)
             path = Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(name)} ({i}){Path.GetExtension(name)}");
         return path;
     }
 
-    internal static string ReplySender(System.Collections.Generic.List<object> commandArgs, string username)
+    internal static string ReplySender(List<object> commandArgs, string username)
     {
         var sender = commandArgs?.FirstOrDefault()?.ToString();
         return MailboxAddress.TryParse(sender, out var address) && address.Address.Contains('@')
@@ -382,7 +398,7 @@ public class Outlook(Timeline timeline, TimelineHandler handler, CancellationTok
             : username;
     }
 
-        private static MimeMessage BuildMimeMessage(EmailConfiguration emailConfig)
+    private static MimeMessage BuildMimeMessage(EmailConfiguration emailConfig)
     {
         var message = new MimeMessage();
 

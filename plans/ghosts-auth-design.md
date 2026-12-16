@@ -92,7 +92,7 @@ the scenario of the execution named in `?executionId=`. All three are checked wh
 
 ## API Changes
 
-- **The login code.** `Infrastructure/Auth/` takes the login code from Chronicle and Scenario Builder (`Login.cs` and
+- **The login code.** `Infrastructure/Auth/` takes the login code from Chronicle and Mission Control (`Login.cs` and
   `SwaggerLogin.cs`), adds `Local` mode and API keys, and replaces `CurrentUser`.
   - The caller's username comes from the session, the token or the API key's name.
   - `X-Forwarded-User` counts only in `None` mode.
@@ -139,7 +139,7 @@ the scenario of the execution named in `?executionId=`. All three are checked wh
 
 | Caller | Change |
 |---|---|
-| NPC clients (Universal, Windows, Lite) | None |
+| NPC clients (Universal, Lite) | None |
 | Pandora | Sends `Authorization: Bearer $GHOSTS_API_KEY` when the variable is set (`GhostsService.cs`) |
 | n8n workflows | Their HTTP Request nodes send `Bearer {{$env.GHOSTS_API_KEY}}`. The n8n container already lets nodes read env vars. |
 | MCP tool | None; it already sends `GHOSTS_API_TOKEN` as a bearer token |
