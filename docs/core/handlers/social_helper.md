@@ -22,14 +22,14 @@ The first action on each theme is always a post.
 
 ## CommandArgs
 
-One or more `site:<url>` entries, one per Pandora site, for example `site:http://social.example.com`. URLs are lower-cased, and `http://` is added if no scheme is given. They are read once, on the first `social` event. Without any `site:` entry, `social` stops for the rest of this browser session.
+One or more `site:<url>` entries, one per Pandora site, for example `site:http://social.example.com`. URLs are lower-cased, and `http://` is added if no scheme is given. They are read once, on the first `social` event. Without any `site:` entry, `social` stops for as long as the handler runs, even across browser restarts.
 
 ## HandlerArgs
 
 | Key | Type | Default | Effect |
 |-----|------|---------|--------|
 | `social-version` | string | required | Any value, for example `"1.0"`. It is only shown in reports. Without it, every `social` event fails and restarts the browser. |
-| `social-content-directory` | string | required | Folder with the post content (see below). Environment variables are expanded. If it does not exist or has no subfolders, `social` stops for this browser session. |
+| `social-content-directory` | string | required | Folder with the post content (see below). Environment variables are expanded. If it does not exist or has no subfolders, `social` stops for as long as the handler runs. |
 | `social-topiclist` | string | all topics | Text naming the topics to use, for example `"sports,travel"`. A topic folder is used if its name appears in this text (case-insensitive). If no folder matches, all are used. |
 | `social-post-probability` | 0-100 | 0 | Chance (%) of a post. |
 | `social-like-probability` | 0-100 | 0 | Chance (%) of a like. |
@@ -54,7 +54,7 @@ Like, browse and post are checked in that order. Their sum is not checked: keep 
         image1.png    optional, image*.png or image*.jpg (default theme only)
 ```
 
-There must be a folder for every theme that the sites use. If a post finds no content for the theme, `social` stops for the rest of this browser session.
+There must be a folder for every theme that the sites use. If a post finds no content for the theme, `social` stops for as long as the handler runs, even across browser restarts.
 
 ## Example
 
@@ -99,5 +99,5 @@ There must be a folder for every theme that the sites use. If a post finds no co
 
 - If a site cannot be reached, the event does nothing and the site is tried again on a later event.
 - If an older Pandora login page does not offer the site's theme, the helper keeps the random user that Pandora assigned instead of `social-username`.
-- Any unexpected error restarts the browser after a 20-second pause.
+- Any unexpected error closes the browser after a 20-second pause. With `"Loop": true` a new browser starts about 1 minute later; with `"Loop": false` the handler stops.
 - Do not set `blockscripts`: the helper needs JavaScript.

@@ -9,7 +9,7 @@ The Command is ignored. For every event the handler picks one action from the pr
 | Action | Effect |
 | --- | --- |
 | `create` | Builds a new email from CommandArgs in Outlook and sends it. |
-| `reply` | Replies to the first email in the Inbox whose sender does not match `EmailNoReply` (see Notes), and marks it read. |
+| `reply` | Replies to the first unread email in the Inbox that was not already replied to, was not sent by the profile's own account, and whose sender does not match `EmailNoReply` (see Notes). It uses Outlook's own reply, with a random line from `email-reply.csv` and `emails-footer.txt` above the quoted original, then marks the original read and replied. If `email-reply.csv` is missing, nothing is sent. |
 | `read` | Opens the oldest unread Inbox email for 10 seconds, marks it read, then may save attachments and click a link. If none is unread, opens a random read email. |
 | `delete` | Trims mail folders to `EmailsMax` (see Notes). |
 
@@ -30,7 +30,7 @@ The same 8 entries as the `Outlook` handler's send command. `create` and `reply`
 | 6 | Body type | `HTML`, `RTF`, or anything else for plain text. |
 | 7 | Attachments | Comma-separated file paths, or `""`. Missing files are skipped. |
 
-`random` recipients come from `domain-addresses` if set, otherwise `emails-domain.json`, plus addresses from `emails-outside.json`. The number of recipients per field is drawn from `RecipientsToMin`/`RecipientsToMax`, `RecipientsCcMin`/`RecipientsCcMax` and `RecipientsBccMin`/`RecipientsBccMax` in `application.json` (Max excluded unless it equals Min). When the drawn count is 0 the field is empty, even if you listed addresses.
+`random` recipients come from `domain-addresses` if set, otherwise `emails-domain.json`, plus addresses from `emails-outside.json`. The number of recipients per field is drawn from `RecipientsToMin`/`RecipientsToMax`, `RecipientsCcMin`/`RecipientsCcMax` and `RecipientsBccMin`/`RecipientsBccMax` in `application.json` (Min and Max both included). When the drawn count is 0 the field is empty, even if you listed addresses.
 
 ## HandlerArgs
 
@@ -52,7 +52,7 @@ The same 8 entries as the `Outlook` handler's send command. `create` and `reply`
 | `domain-addresses` | JSON array of strings | none | Addresses used for `random` recipients instead of `emails-domain.json`. |
 | `delay-jitter` | int | `0` | Varies DelayBefore and DelayAfter by ± this percentage (0–50; other values mean 0). |
 | `smtp-host`, `imap-host`, `username`, `password` | string | none | Currently have no effect: mail goes through the Outlook profile. |
-| `initial-outlook-delay` | int (ms) | `180000` | Currently has no effect. |
+| `initial-outlook-delay` | int (ms) | `180000` | Wait after opening Outlook, before the first event. Values below 0 or above 300000 (5 minutes) become 0. |
 
 A probability outside 0–100 or not a number counts as 0. If `create`, `reply`, `read` and `delete` add up to more than 100, or to 0, they are all replaced by create 40, reply 25, read 25, delete 10.
 
@@ -101,6 +101,7 @@ A probability outside 0–100 or not a number counts as 0. If `create`, `reply`,
 - With `Loop` true the events repeat until the handler is stopped; with `Loop` false they run once.
 - `delete` does nothing unless `EmailsMax` in `application.json` is above 0 (default 20). It moves read Inbox emails, then unread ones, to Deleted Items until the Inbox holds `EmailsMax`; trims Sent Items the same way; moves all Drafts to Deleted Items; then empties Deleted Items.
 - `reply` never answers senders whose address contains any of the comma-separated values in `EmailNoReply` (default `outlook`). After more than 10 failed replies, the reply probability is moved to create.
-- Other `Email` settings in `application.json` that apply here: `SetAccountFromLocal` (send with Outlook's first account), `SaveToOutbox`, and `SetForcedSendReceive` (send/receive after each reply).
-- `download-probability` starts the file without the Windows shell, so only executable attachments actually run; documents fail with a logged error.
+- Other `Email` settings in `application.json` that apply here: `SetAccountFromLocal` (send with Outlook's first account), `SaveToOutbox`, and `SetForcedSendReceive` (send/receive, then wait 3 seconds, after each `create` and `reply`).
+- A failed action is only logged, and every action is reported with its name whether it worked or not. An action that throws (for example CommandArgs without 8 entries) adds a 10-second wait. With `Loop` true, once more than 20 actions in a row have failed (checked after each pass through the events), the handler kills Outlook, waits 10 seconds and starts it again.
+- `download-probability` starts the file without the Windows shell, so only executable attachments actually run; documents fail with a logged error and are not reported.
 - `click-probability` currently opens nothing: the link is opened without the Windows shell, which fails silently, yet a `click-link` is still reported.

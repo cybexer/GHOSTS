@@ -99,6 +99,6 @@ The password must be Base64-encoded UTF-8 text (`cGFzc3dvcmQ=` is `password`). T
 
 - `DelayBefore` and `DelayAfter` are milliseconds: a number, or `{"random": true, "min": ..., "max": ...}`. A string such as `"5000"` counts as 0.
 - In `random` mode `DelayAfter` is applied twice per event (each time with jitter), so the real pause is about double.
-- `<home>` is the `HOME` environment variable. Windows does not set it by default, so on Windows set `HOME` for the client (needed for downloads) or at least set `UploadDirectory` (for uploads).
+- `<home>` is the home folder of the user the client runs as (for example `C:\Users\<user>` on Windows, `/home/<user>` on Linux).
 - Download and delete pick from the names in the remote listing, which can include directories; picking a directory fails and is reported as an error. Keep only files in the FTP login directory.
 - The report holds the host and the action. A failed action is reported as an error.
