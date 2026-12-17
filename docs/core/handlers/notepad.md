@@ -13,7 +13,7 @@ The Command is ignored. For every event the handler first rolls `execution-proba
 | `delete` | Deletes a random `.txt` file in `output-directory`. Opens nothing. |
 | `view` | Opens a random `.txt` file from `input-directory` in Notepad. |
 
-`modify` and `view` fall back to `create` when `input-directory` has no `.txt` files; `delete` falls back to `create` when `output-directory` has none. `modify` checks `input-directory` but edits a file in `output-directory`. When the two are different folders and only `output-directory` has no `.txt` files, `modify` opens an empty Notepad and is still reported; when only `input-directory` has none, it creates a file instead. If the four probabilities add up to less than 100, the rest is the chance that an event does nothing (DelayAfter is still waited).
+`modify` and `delete` fall back to `create` when `output-directory` has no `.txt` files; `view` falls back to `create` when `input-directory` has none. If the four probabilities add up to less than 100, the rest is the chance that an event does nothing (DelayAfter is still waited).
 
 ## CommandArgs
 

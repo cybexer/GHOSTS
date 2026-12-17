@@ -30,11 +30,11 @@ What a session does:
 | Key | Type | Default | Effect |
 |---|---|---|---|
 | `CredentialsFile` | string (path) | none | JSON file with the credentials. |
-| `Credentials` | object | none | The same credentials inline. Wins over `CredentialsFile` when both are set. One of the two is required; without them an error is reported and nothing runs (with `Loop` true the handler checks again every second). |
+| `Credentials` | object | none | The same credentials inline. Wins over `CredentialsFile` when both are set. One of the two is required; without them an error is reported and nothing runs (with `Loop` true the handler checks again every minute). |
 | `execution-time` | integer (ms) | 20000 | How long a session stays open. Negative values become 20000. |
-| `mouse-sleep-time` | integer (ms) | 10000 | Interval between mouse moves (Windows) or between session checks (Linux). The session lasts until the sum of intervals reaches `execution-time`. Negative values become 10000. |
+| `mouse-sleep-time` | integer (ms) | 10000 | Interval between mouse moves (Windows) or between session checks (Linux). The session lasts until the sum of intervals reaches `execution-time`. Negative values become 10000; 0 counts as 1000. |
 | `execution-probability` | integer 0-100 | 100 | Chance that a cycle opens a session; a skipped cycle just waits `DelayAfter` once. Out-of-range values become 100. |
-| `delay-jitter` | integer 0-50 | 0 | Varies `DelayAfter` randomly by up to ± this percentage; on Linux also `mouse-sleep-time`. Other values become 0. |
+| `delay-jitter` | integer 0-50 | 0 | Varies `DelayAfter` and `mouse-sleep-time` randomly by up to ± this percentage. Other values become 0. |
 | `custom-login` | string | none | Windows only. Replaces the built-in credential-prompt handling with a script, one step per line (`\n`): `#USERNAME` types the username, `#PASSWORD` types the password, `#DELAY<ms>` waits (for example `#DELAY1000`), and any other line is sent as keystrokes in AutoIt `Send` syntax (for example `{TAB}`, `{ENTER}`). |
 
 Credentials format:
@@ -94,7 +94,6 @@ A `custom-login` value looks like `"#DELAY1000\n{TAB}{TAB}{ENTER}\n#DELAY1000\n#
 ## Notes
 
 - `DelayBefore` and `DelayAfter` are milliseconds: a number, or `{"random": true, "min": ..., "max": ...}`. A string such as `"5000"` counts as 0.
-- On Windows, keep `mouse-sleep-time` above 0: with 0 the session never ends. `delay-jitter` does not vary the mouse interval on Windows.
 - On Windows the client reports every mouse move (handler name `RDP`); on Linux it reports once per completed session.
 - On Linux the password is passed on the command line, so other local users can see it in the process list.
 

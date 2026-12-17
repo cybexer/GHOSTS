@@ -77,7 +77,7 @@ Only the attachment's file name is used, and an existing file is never overwritt
 
 | Key | Type | Default | Effect |
 | --- | --- | --- | --- |
-| `smtp-host` | string | none (required) | SMTP server. If missing, an error is reported and no event runs; with `Loop` true the handler checks again every second. |
+| `smtp-host` | string | none (required) | SMTP server. If missing, an error is reported and no event runs; with `Loop` true the handler checks again every minute. |
 | `smtp-port` | int | `587` | SMTP port. |
 | `smtp-use-ssl` | bool | `true` | `true` uses STARTTLS; `false` uses no encryption. Implicit TLS (port 465) is not supported. |
 | `imap-host` | string | `smtp-host` | IMAP server for `read`, `reply` and `download`. |

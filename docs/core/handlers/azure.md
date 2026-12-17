@@ -10,7 +10,7 @@ The Command is ignored; write `"az"` for readability. Each event:
 2. For each non-empty CommandArg, in order: fills in placeholders, then runs `az <CommandArg>`.
 3. Waits `DelayAfter`.
 
-Each command is reported to the server with its arguments and its standard output. The reported output accumulates: each report also contains the output of every earlier command in that handler. Standard error is written to the client log as an error.
+Each command is reported to the server with its arguments and its standard output. Standard error is written to the client log as an error.
 
 ## CommandArgs
 

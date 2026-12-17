@@ -12,7 +12,7 @@ The Command is ignored; write `"aws"` for readability. Each event:
 
 `--no-verify` is added to every command and turns off TLS certificate checking (it is accepted as short for `--no-verify-ssl`), so private or lab endpoints with self-signed certificates work.
 
-Each command is reported to the server with its arguments and its standard output. The reported output accumulates: each report also contains the output of every earlier command in that handler. Standard error is written to the client log as an error.
+Each command is reported to the server with its arguments and its standard output. Standard error is written to the client log as an error.
 
 ## CommandArgs
 

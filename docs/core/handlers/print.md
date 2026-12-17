@@ -1,8 +1,8 @@
 # Print Configuration
 
-Meant to send files to the printer through the Windows "print" verb. HandlerType `Print`. Intended for Windows, using the file type's default print handler and the default printer.
+Sends files to the printer through the Windows "print" verb. HandlerType `Print`. Windows only: each file is printed by its file type's default print handler on the default printer. Each file is reported once it has been handed to the print handler. When the print handler is a program that is already running, the report has no process id.
 
-**Currently it most likely prints nothing.** The client starts each file with the "print" verb but without the Windows shell, which .NET requires for verbs. A document (for example a `.txt` or `.pdf`) then fails to start and the error is only logged; nothing is reported. An executable file would simply be run.
+Linux and macOS have no print verb: there the file is started as a program, so a document (for example a `.txt` or `.pdf`) fails to start and the error is only logged, and an executable file is simply run.
 
 ## Commands
 

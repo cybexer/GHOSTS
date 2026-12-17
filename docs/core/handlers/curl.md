@@ -7,10 +7,10 @@ The Curl handler simulates command-line web traffic by running `curl` against UR
 The Command is not a keyword: it is run as a curl request too. Each event:
 
 1. Waits `DelayBefore`.
-2. Runs `curl <Command>`, then `curl <CommandArg>` for each non-empty CommandArg, in order.
+2. Runs `curl <Command>`, then `curl <CommandArg>` for each non-empty CommandArg, in order. After each request it may follow links from the fetched page (see `stickiness`).
 3. Waits `DelayAfter`.
 
-Each run is reported to the server with the full curl arguments and output. The reported output accumulates: each report also contains the output of every earlier request in that handler.
+Each request, including each followed link, is reported to the server with the full curl arguments and that request's output.
 
 ## CommandArgs
 
@@ -24,9 +24,9 @@ So make the Command a URL as well. A word such as `random` is treated by curl as
 
 | Key | Type | Default | Effect |
 |---|---|---|---|
-| `stickiness` | integer 0-100 | 0 | Meant as the percent chance of following links on the same site after a request. Currently has no effect: no link is ever followed. |
-| `stickiness-depth-min` | integer | 1 | Meant as the fewest links to follow. Currently has no effect. |
-| `stickiness-depth-max` | integer | 10 | Meant as the most links to follow. Currently has no effect. |
+| `stickiness` | integer 0-100 | 0 | Percent chance, after a request, of following links from the fetched page. Only a request that is a bare URL (no curl options) can lead to links. Each next link is picked from the page just fetched, preferring links on the same site; with no links the following stops. |
+| `stickiness-depth-min` | integer | 1 | Fewest links to follow. |
+| `stickiness-depth-max` | integer | 10 | Most links to follow, exclusive: `10` means up to 9. Less than `stickiness-depth-min` is raised to it. |
 
 ## Example
 
@@ -58,5 +58,6 @@ So make the Command a URL as well. A word such as `random` is treated by curl as
 ## Notes
 
 - `DelayBefore` and `DelayAfter` are milliseconds: a number, or `{"random": true, "min": ..., "max": ...}`. A string such as `"5000"` counts as 0. `delay-jitter` is not supported.
+- Between followed links the handler waits the DelayAfter of the last event that finished (500 ms until one has).
 - Each request waits for curl to finish. Add `--max-time <seconds>` to a request that may hang.
 - curl's standard output is captured and reported; its standard error (including `-v` output and errors) is not.

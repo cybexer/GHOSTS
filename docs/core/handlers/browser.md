@@ -83,7 +83,7 @@ Placeholders in URLs, including URLs in JSON requests, are replaced each time th
 
 ## HandlerArgs
 
-All values are optional. Boolean switches must be the string `"true"`. A JSON `true` (no quotes) makes the browser fail to start (with `"Loop": true` it tries again every minute), and `"True"` or any other string is ignored.
+All values are optional. A boolean switch is on when set to `true` or `"true"` (any case); any other value leaves it off.
 
 ### Browser setup
 

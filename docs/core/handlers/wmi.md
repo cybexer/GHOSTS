@@ -41,7 +41,7 @@ Query names:
 | Key | Type | Default | Effect |
 |---|---|---|---|
 | `CredentialsFile` | string (path) | none | JSON file with the credentials. |
-| `Credentials` | object | none | The same credentials inline. Wins over `CredentialsFile` when both are set. One of the two is required; without them an error is reported and nothing runs (with `Loop` true the handler checks again every second). |
+| `Credentials` | object | none | The same credentials inline. Wins over `CredentialsFile` when both are set. One of the two is required; without them an error is reported and nothing runs (with `Loop` true the handler checks again every minute). |
 | `TimeBetweenCommandsMin` | integer (ms) | 0 | Lower bound of the random pause after each query. |
 | `TimeBetweenCommandsMax` | integer (ms) | 0 | Upper bound of that pause. The pause only happens when both are above 0 and Min is less than Max. |
 | `delay-jitter` | integer 0-50 | 0 | Varies `DelayAfter` randomly by up to ± this percentage. Other values become 0. |
@@ -100,7 +100,6 @@ The password must be Base64-encoded UTF-8 text (`cGFzc3dvcmQ=` is `password`). T
 ## Notes
 
 - `DelayBefore` and `DelayAfter` are milliseconds: a number, or `{"random": true, "min": ..., "max": ...}`. A string such as `"5000"` counts as 0.
-- In `random` mode `DelayAfter` is applied twice per event (each time with jitter), so the real pause is about double.
 - Query results are not kept or reported; the report holds the host and the query list and is sent even when queries fail. Failures only show in the client log.
 - Windows client: if the connection or its connection test to a host fails, the error is reported, the queries of that CommandArg are skipped and no activity is reported; the next CommandArg tries again.
 - Windows client: `GetFilesList` enumerates every directory on the target and can take a long time.

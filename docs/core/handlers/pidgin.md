@@ -33,7 +33,7 @@ A list of recipient JIDs, for example `"bob@chat.example.org"`. Recipients are p
 | `RepliesMax` | integer | 6 | Most messages per event. |
 | `delay-jitter` | integer 0-50 | 0 | Varies the wait between messages and `DelayAfter` randomly by up to ± this percentage. Other values become 0. |
 
-If any required key is missing, the handler logs an error and sends nothing; with `Loop` true it checks again (and logs again) every second. Numbers may be written as JSON numbers or strings; negative or unreadable numbers keep the default.
+If any required key is missing, the handler logs an error and sends nothing; with `Loop` true it checks again (and logs again) every minute. Numbers may be written as JSON numbers or strings; negative or unreadable numbers keep the default.
 
 ## Example
 

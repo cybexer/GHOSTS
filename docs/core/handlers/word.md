@@ -59,6 +59,6 @@ The Command is not read; it is only copied into the activity report (`create` is
 
 - DelayBefore and DelayAfter are in milliseconds: a number, or `{"random": true, "min": 1000, "max": 5000}`. A string counts as 0. DelayBefore is spent with Word already open.
 - Without `delay-jitter`, Word stays open (minimized) during DelayAfter, then quits; the next event starts 5 seconds later.
-- With `delay-jitter` above 0, Word quits right after saving and the wait after it is only 0 to `delay-jitter`% of DelayAfter, not DelayAfter itself.
-- If an event fails (for example Word is not installed or `[0]` is missing), the error is only written to the client log, not reported to the server, and the handler waits 1 minute before the next event.
+- With `delay-jitter` above 0, Word quits right after saving and the handler then waits DelayAfter ± jitter.
+- If an event fails (for example Word is not installed or `[0]` is missing), the error is written to the client log and reported to the server as an error, and the handler waits 1 minute before the next event.
 - The client records every file it saves and deletes it once it is older than `OfficeDocsMaxAgeInHours` in `application.json` (default 72; `-1` keeps the files).
