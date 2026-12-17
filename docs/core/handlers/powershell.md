@@ -23,7 +23,7 @@ In `random` mode CommandArgs must not be empty. Empty strings are skipped.
 
 | Key | Type | Default | Effect |
 |---|---|---|---|
-| `execution-probability` | integer 0-100 | 100 | `random` mode only. Chance that a round runs a command; a skipped round just waits `DelayAfter`. Out-of-range values become 100. |
+| `execution-probability` | integer 0-100 | 100 | `random` mode only. Chance that a round runs a command; a skipped round just waits `DelayAfter`. 0 still runs about one round in 100. Out-of-range values become 100. |
 | `delay-jitter` | integer 0-50 | 0 | `random` mode only. Varies `DelayAfter` randomly by up to ± this percentage. Other values become 0. |
 | `replace` | array of objects | none | Placeholder values. Each object maps a name to an array of strings, for example `[{"host": ["srv1", "srv2"]}]`. Before each command runs, every `{host}` in it is replaced by one value picked at random from the list. |
 

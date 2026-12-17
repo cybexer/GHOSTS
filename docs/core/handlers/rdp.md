@@ -33,7 +33,7 @@ What a session does:
 | `Credentials` | object | none | The same credentials inline. Wins over `CredentialsFile` when both are set. One of the two is required; without them an error is reported and nothing runs (with `Loop` true the handler checks again every minute). |
 | `execution-time` | integer (ms) | 20000 | How long a session stays open. Negative values become 20000. |
 | `mouse-sleep-time` | integer (ms) | 10000 | Interval between mouse moves (Windows) or between session checks (Linux). The session lasts until the sum of intervals reaches `execution-time`. Negative values become 10000; 0 counts as 1000. |
-| `execution-probability` | integer 0-100 | 100 | Chance that a cycle opens a session; a skipped cycle just waits `DelayAfter` once. Out-of-range values become 100. |
+| `execution-probability` | integer 0-100 | 100 | Chance that a cycle opens a session; a skipped cycle just waits `DelayAfter` once. 0 still opens about one session in 100. Out-of-range values become 100. |
 | `delay-jitter` | integer 0-50 | 0 | Varies `DelayAfter` and `mouse-sleep-time` randomly by up to ± this percentage. Other values become 0. |
 | `custom-login` | string | none | Windows only. Replaces the built-in credential-prompt handling with a script, one step per line (`\n`): `#USERNAME` types the username, `#PASSWORD` types the password, `#DELAY<ms>` waits (for example `#DELAY1000`), and any other line is sent as keystrokes in AutoIt `Send` syntax (for example `{TAB}`, `{ENTER}`). |
 
@@ -51,6 +51,8 @@ Credentials format:
 The password must be Base64-encoded UTF-8 text (`cGFzc3dvcmQ=` is `password`). This is encoding, not encryption. `domain` is optional.
 
 ## Example
+
+A sample timeline is also available in the [GHOSTS GitHub repository](<https://github.com/cmu-sei/GHOSTS/blob/master/src/Ghosts.Client.Universal/Sample%20Timelines/Rdp.json>).
 
 ```json
 {

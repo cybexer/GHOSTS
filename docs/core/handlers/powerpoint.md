@@ -33,6 +33,8 @@ The Command is not read; it is only copied into the activity report (`create` is
 
 ## Example
 
+A sample timeline is also available in the [GHOSTS GitHub repository](<https://github.com/cmu-sei/GHOSTS/blob/master/src/Ghosts.Client.Universal/Sample%20Timelines/PowerPoint.json>).
+
 ```json
 {
   "TimeLineHandlers": [

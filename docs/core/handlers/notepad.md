@@ -38,6 +38,8 @@ A probability outside 0–100 or not a number is ignored (the default stays). If
 
 ## Example
 
+A sample timeline is also available in the [GHOSTS GitHub repository](<https://github.com/cmu-sei/GHOSTS/blob/master/src/Ghosts.Client.Universal/Sample%20Timelines/Notepad.json>).
+
 ```json
 {
   "TimeLineHandlers": [

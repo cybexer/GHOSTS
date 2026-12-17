@@ -61,6 +61,8 @@ The password must be Base64-encoded UTF-8 text (`cGFzc3dvcmQ=` is `password`). T
 
 ## Example
 
+A sample timeline is also available in the [GHOSTS GitHub repository](<https://github.com/cmu-sei/GHOSTS/blob/master/src/Ghosts.Client.Universal/Sample%20Timelines/Wmi.json>).
+
 ```json
 {
   "TimeLineHandlers": [

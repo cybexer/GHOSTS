@@ -16,6 +16,8 @@ None.
 
 ## Example
 
+A sample timeline is also available in the [GHOSTS GitHub repository](<https://github.com/cmu-sei/GHOSTS/blob/master/src/Ghosts.Client.Universal/Sample%20Timelines/Reboot.json>).
+
 Reboot every day at 03:00 (client local time):
 
 ```json

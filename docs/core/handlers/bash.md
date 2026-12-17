@@ -23,7 +23,7 @@ There are no reserved words. In `random` mode CommandArgs must not be empty. Emp
 
 | Key | Type | Default | Effect |
 |---|---|---|---|
-| `execution-probability` | integer 0-100 | 100 | `random` mode only. Chance that a round runs a command; a skipped round just waits `DelayAfter`. Out-of-range values become 100. |
+| `execution-probability` | integer 0-100 | 100 | `random` mode only. Chance that a round runs a command; a skipped round just waits `DelayAfter`. 0 still runs about one round in 100. Out-of-range values become 100. |
 | `delay-jitter` | integer 0-50 | 0 | `random` mode only. Varies `DelayAfter` randomly by up to ± this percentage. Other values become 0. |
 
 ## Example

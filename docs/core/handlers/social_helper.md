@@ -1,6 +1,6 @@
 # Social Helper Configuration
 
-The `social` command makes a browser handler (`BrowserChrome`, `BrowserFirefox` or `BrowserEdge`) use Pandora social-media sites: it posts, likes and browses. Each site runs one Pandora theme: `default` (the older Socializer look), `discord`, `facebook`, `instagram`, `linkedin`, `reddit` or `x`. It needs a folder of post content on the client.
+The `social` command makes a browser handler (`BrowserChrome`, `BrowserFirefox` or `BrowserEdge`) use Pandora social-media sites: it posts, likes and browses. Each site runs one Pandora theme: `default` (the older Socializer look), `discord`, `facebook`, `instagram`, `linkedin`, `reddit` or `x`. The `youtube` theme is not supported. It needs a folder of post content on the client.
 
 ## Commands
 
@@ -54,9 +54,13 @@ Like, browse and post are checked in that order. Their sum is not checked: keep 
         image1.png    optional, image*.png or image*.jpg (default theme only)
 ```
 
-There must be a folder for every theme that the sites use. If a post finds no content for the theme, `social` stops for as long as the handler runs, even across browser restarts.
+There must be a folder for every theme that the sites use. A missing theme folder is an unexpected error (see Notes) whenever a site with that theme is opened, so with `"Loop": true` the browser keeps restarting. If a post finds no content in the theme's folder, `social` stops for as long as the handler runs, even across browser restarts.
+
+Content made for the older Socializer, with the topic folders directly under the top folder, must be moved to `<social-content-directory>/default`.
 
 ## Example
+
+A sample timeline is also available in the [GHOSTS GitHub repository](<https://github.com/cmu-sei/GHOSTS/blob/master/src/Ghosts.Client.Universal/Sample%20Timelines/BrowserFirefoxSocial.json>).
 
 ```json
 {
@@ -94,6 +98,107 @@ There must be a folder for every theme that the sites use. If a post finds no co
   ]
 }
 ```
+
+## Pandora sites
+
+This docker compose file starts one Pandora site per supported theme, sharing one PostgreSQL database. Set `PANDORA_DB_PASSWORD` in the environment (or an `.env` file) before starting it.
+
+```yaml
+services:
+
+  ghosts-db:
+    image: postgres:latest
+    environment:
+      POSTGRES_USER: ghosts
+      POSTGRES_PASSWORD: ${PANDORA_DB_PASSWORD}
+      POSTGRES_DB: pandora
+      PGDATA: /var/lib/postgresql/data
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: always
+
+  pandora-default:
+    image: ghcr.io/cmu-sei/ghosts/pandora:latest
+    ports:
+      - "5000:5000"
+    environment:
+      - MODE_TYPE=social
+      - DEFAULT_THEME=default
+      - DATABASE_PROVIDER=PostgreSQL
+      - CONNECTION_STRING=Host=ghosts-db;Port=5432;Database=pandora;Username=ghosts;Password=${PANDORA_DB_PASSWORD}
+    restart: always
+
+  pandora-facebook:
+    image: ghcr.io/cmu-sei/ghosts/pandora:latest
+    ports:
+      - "5001:5000"
+    environment:
+      - MODE_TYPE=social
+      - DEFAULT_THEME=facebook
+      - DATABASE_PROVIDER=PostgreSQL
+      - CONNECTION_STRING=Host=ghosts-db;Port=5432;Database=pandora;Username=ghosts;Password=${PANDORA_DB_PASSWORD}
+    restart: always
+
+  pandora-linkedin:
+    image: ghcr.io/cmu-sei/ghosts/pandora:latest
+    ports:
+      - "5002:5000"
+    environment:
+      - MODE_TYPE=social
+      - DEFAULT_THEME=linkedin
+      - DATABASE_PROVIDER=PostgreSQL
+      - CONNECTION_STRING=Host=ghosts-db;Port=5432;Database=pandora;Username=ghosts;Password=${PANDORA_DB_PASSWORD}
+    restart: always
+
+  pandora-discord:
+    image: ghcr.io/cmu-sei/ghosts/pandora:latest
+    ports:
+      - "5003:5000"
+    environment:
+      - MODE_TYPE=social
+      - DEFAULT_THEME=discord
+      - DATABASE_PROVIDER=PostgreSQL
+      - CONNECTION_STRING=Host=ghosts-db;Port=5432;Database=pandora;Username=ghosts;Password=${PANDORA_DB_PASSWORD}
+    restart: always
+
+  pandora-instagram:
+    image: ghcr.io/cmu-sei/ghosts/pandora:latest
+    ports:
+      - "5004:5000"
+    environment:
+      - MODE_TYPE=social
+      - DEFAULT_THEME=instagram
+      - DATABASE_PROVIDER=PostgreSQL
+      - CONNECTION_STRING=Host=ghosts-db;Port=5432;Database=pandora;Username=ghosts;Password=${PANDORA_DB_PASSWORD}
+    restart: always
+
+  pandora-reddit:
+    image: ghcr.io/cmu-sei/ghosts/pandora:latest
+    ports:
+      - "5005:5000"
+    environment:
+      - MODE_TYPE=social
+      - DEFAULT_THEME=reddit
+      - DATABASE_PROVIDER=PostgreSQL
+      - CONNECTION_STRING=Host=ghosts-db;Port=5432;Database=pandora;Username=ghosts;Password=${PANDORA_DB_PASSWORD}
+    restart: always
+
+  pandora-x:
+    image: ghcr.io/cmu-sei/ghosts/pandora:latest
+    ports:
+      - "5006:5000"
+    environment:
+      - MODE_TYPE=social
+      - DEFAULT_THEME=x
+      - DATABASE_PROVIDER=PostgreSQL
+      - CONNECTION_STRING=Host=ghosts-db;Port=5432;Database=pandora;Username=ghosts;Password=${PANDORA_DB_PASSWORD}
+    restart: always
+
+volumes:
+  postgres_data:
+```
+
+To test with a browser on the same host, the CommandArgs would be `site:http://localhost:5000`, `site:http://localhost:5001`, and so on.
 
 ## Notes
 

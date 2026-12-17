@@ -32,6 +32,8 @@ Placeholders work only inside HandlerArg values, not directly in CommandArgs. Th
 
 ## Example
 
+A sample timeline with both `Aws` and `Azure` is also available in the [GHOSTS GitHub repository](<https://github.com/cmu-sei/GHOSTS/blob/master/src/Ghosts.Client.Universal/Sample%20Timelines/Aws.json>).
+
 ```json
 {
   "TimeLineHandlers": [

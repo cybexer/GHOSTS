@@ -21,7 +21,7 @@ Each entry is `connectionName|credKey|cmd1;cmd2`. One entry is picked at random 
 | `cmd1;cmd2` | Commands, separated by `;`, each typed followed by Enter. Leave it empty (`name|` or `name|credKey|`) to just hold the session open for `guacamole-execution-time`, for example for RDP or VNC. |
 
 - The entry is split on the first two `|` only, so `ps aux | grep sshd` in the commands is kept.
-- Write `\;` (in JSON: `\\;`) to type a literal `;`. The remote shell still reads it, so quote it as needed, for example `echo 'a\\;b'`.
+- Write `\;` (in JSON: `\\;`) to type a literal `;`. The remote shell still reads it, so quote it as needed, for example `echo 'a\\;b'`. To type a literal `\;` (as in `find . -exec ls {} \;`), write `\\;` (in JSON: `\\\\;`).
 - Commands, and the terminal login, are typed only on `ssh` and `telnet` connections. Guacamole decides the protocol. An entry with commands for another protocol is refused: an error is logged and nothing is typed.
 - Do not give a `credKey` for a connection that logs in by itself: the username and password would be typed into the remote shell.
 
@@ -46,6 +46,8 @@ Credentials format (the password is base64-encoded UTF-8). One file can hold bot
 `DelayBefore` and `DelayAfter` are in milliseconds. Each is a number or `{"random": true, "min": 1000, "max": 5000}`; a string becomes 0.
 
 ## Example
+
+A sample timeline is also available in the [GHOSTS GitHub repository](<https://github.com/cmu-sei/GHOSTS/blob/master/src/Ghosts.Client.Universal/Sample%20Timelines/BrowserChromeGuacamole.json>).
 
 ```json
 {

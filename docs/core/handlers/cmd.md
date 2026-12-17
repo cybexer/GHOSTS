@@ -23,10 +23,12 @@ In `random` mode CommandArgs must not be empty. Empty strings are skipped.
 
 | Key | Type | Default | Effect |
 |---|---|---|---|
-| `execution-probability` | integer 0-100 | 100 | `random` mode only. Chance that a round runs a command; a skipped round just waits `DelayAfter`. Out-of-range values become 100. |
+| `execution-probability` | integer 0-100 | 100 | `random` mode only. Chance that a round runs a command; a skipped round just waits `DelayAfter`. 0 still runs about one round in 100. Out-of-range values become 100. |
 | `delay-jitter` | integer 0-50 | 0 | `random` mode only. Varies `DelayAfter` randomly by up to ± this percentage. Other values become 0. |
 
 ## Example
+
+Sample timelines are also available in the [GHOSTS GitHub repository](https://github.com/cmu-sei/GHOSTS/tree/master/src/Ghosts.Client.Universal/Sample%20Timelines).
 
 ```json
 {
@@ -74,4 +76,5 @@ In `random` mode CommandArgs must not be empty. Empty strings are skipped.
 
 - `DelayBefore` and `DelayAfter` are milliseconds: a number, or `{"random": true, "min": ..., "max": ...}`. A string such as `"5000"` counts as 0.
 - Standard output of each command is captured and reported to the server; standard error is not.
+- Set `TrackableId` on an event (the id of a [trackable](../client.md#trackables) on the server) to verify that its commands ran: each report carries it.
 - Each command waits for its process to exit, then 1 second more. A command that never exits (for example `cmd /k` or an interactive program) blocks the handler.

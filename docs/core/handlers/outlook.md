@@ -91,6 +91,8 @@ A value that cannot be parsed becomes `false` (bools) or `0` (ports).
 
 ## Example
 
+A sample timeline is also available in the [GHOSTS GitHub repository](<https://github.com/cmu-sei/GHOSTS/blob/master/src/Ghosts.Client.Universal/Sample%20Timelines/Outlook.json>).
+
 ```json
 {
   "TimeLineHandlers": [

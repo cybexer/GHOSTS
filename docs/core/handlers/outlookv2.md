@@ -57,6 +57,8 @@ A probability outside 0–100 or not a number counts as 0. If `create`, `reply`,
 
 ## Example
 
+A sample timeline is also available in the [GHOSTS GitHub repository](<https://github.com/cmu-sei/GHOSTS/blob/master/src/Ghosts.Client.Universal/Sample%20Timelines/Outlookv2.json>).
+
 ```json
 {
   "TimeLineHandlers": [
