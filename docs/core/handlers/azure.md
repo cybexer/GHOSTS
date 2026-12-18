@@ -10,7 +10,7 @@ The Command is ignored; write `"az"` for readability. Each event:
 2. For each non-empty CommandArg, in order: fills in placeholders, then runs `az <CommandArg>`.
 3. Waits `DelayAfter`.
 
-Each command is reported to the server with its arguments and its standard output. The reported output accumulates: each report also contains the output of every earlier command in that handler. Standard error is written to the client log as an error.
+Each command is reported to the server with its arguments and its standard output. Standard error is written to the client log as an error.
 
 ## CommandArgs
 
@@ -31,6 +31,8 @@ There are no fixed keys. Every HandlerArg defines a variable for the CommandArgs
 Placeholders work only inside HandlerArg values, not directly in CommandArgs. They are resolved once each time the handler runs through its events, so every CommandArg in that pass sees the same values; with `"Loop": true` the next pass gets new ones. If a `{random_file:...}` folder is missing or empty, the handler fails.
 
 ## Example
+
+A sample timeline with both `Aws` and `Azure` is also available in the [GHOSTS GitHub repository](<https://github.com/cmu-sei/GHOSTS/blob/master/src/Ghosts.Client.Universal/Sample%20Timelines/Aws.json>).
 
 ```json
 {

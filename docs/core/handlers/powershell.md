@@ -1,6 +1,6 @@
 # PowerShell Configuration
 
-The PowerShell handler runs PowerShell commands, as a user typing into a PowerShell console would. Use `"HandlerType": "PowerShell"`. Windows only: the handler always starts `powershell.exe` (Windows PowerShell), also on Linux and macOS, where that program does not exist: the handler fails on its first command and does not run again, even with `"Loop": true`.
+The PowerShell handler runs PowerShell commands, as a user typing into a PowerShell console would. Use `"HandlerType": "PowerShell"`. On Windows it starts `powershell.exe` (Windows PowerShell); on Linux and macOS it starts `pwsh` (PowerShell 7), which must be installed and on the PATH. If the program cannot be started, the handler fails on its first command and does not run again, even with `"Loop": true`.
 
 ## Commands
 
@@ -13,7 +13,7 @@ The PowerShell handler runs PowerShell commands, as a user typing into a PowerSh
 
 ## CommandArgs
 
-Each CommandArg is PowerShell input. Every one (and the Command itself in sequence mode) starts a new `powershell.exe` process; the text is written to its standard input, then input is closed and the handler waits for the output. Nothing carries over between them: a `Set-Location` or variable in one line is gone in the next. Put dependent commands on one line, separated by `;`.
+Each CommandArg is PowerShell input. Every one (and the Command itself in sequence mode) starts a new PowerShell process; the text is written to its standard input, then input is closed and the handler waits for the output. Nothing carries over between them: a `Set-Location` or variable in one line is gone in the next. Put dependent commands on one line, separated by `;`.
 
 Placeholders of the form `{name}` are replaced using the `replace` HandlerArg (see below). Text in braces that has no matching name is left as it is. There are no other reserved words.
 
@@ -23,7 +23,7 @@ In `random` mode CommandArgs must not be empty. Empty strings are skipped.
 
 | Key | Type | Default | Effect |
 |---|---|---|---|
-| `execution-probability` | integer 0-100 | 100 | `random` mode only. Chance that a round runs a command; a skipped round just waits `DelayAfter`. Out-of-range values become 100. |
+| `execution-probability` | integer 0-100 | 100 | `random` mode only. Chance that a round runs a command; a skipped round just waits `DelayAfter`. 0 still runs about one round in 100. Out-of-range values become 100. |
 | `delay-jitter` | integer 0-50 | 0 | `random` mode only. Varies `DelayAfter` randomly by up to ± this percentage. Other values become 0. |
 | `replace` | array of objects | none | Placeholder values. Each object maps a name to an array of strings, for example `[{"host": ["srv1", "srv2"]}]`. Before each command runs, every `{host}` in it is replaced by one value picked at random from the list. |
 

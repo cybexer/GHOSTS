@@ -23,7 +23,7 @@ There are no reserved words. In `random` mode CommandArgs must not be empty. Emp
 
 | Key | Type | Default | Effect |
 |---|---|---|---|
-| `execution-probability` | integer 0-100 | 100 | `random` mode only. Chance that a round runs a command; a skipped round just waits `DelayAfter`. Out-of-range values become 100. |
+| `execution-probability` | integer 0-100 | 100 | `random` mode only. Chance that a round runs a command; a skipped round just waits `DelayAfter`. 0 still runs about one round in 100. Out-of-range values become 100. |
 | `delay-jitter` | integer 0-50 | 0 | `random` mode only. Varies `DelayAfter` randomly by up to ± this percentage. Other values become 0. |
 
 ## Example
@@ -74,5 +74,5 @@ There are no reserved words. In `random` mode CommandArgs must not be empty. Emp
 
 - `DelayBefore` and `DelayAfter` are milliseconds: a number, or `{"random": true, "min": ..., "max": ...}`. A string such as `"5000"` counts as 0.
 - Results are reported to the server with handler name `Command`, not `Bash`, and with the event's `TrackableId`.
-- Standard output is reported; standard error is not. The reported output accumulates: each report also contains the output of every earlier command in that handler.
+- Standard output is reported; standard error is not.
 - Each command waits for its process to exit. A command that never exits (for example `top` or `tail -f`) blocks the handler.

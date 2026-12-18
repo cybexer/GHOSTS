@@ -54,6 +54,8 @@ Credentials format (the password is base64-encoded UTF-8):
 
 ## Example
 
+A sample timeline is also available in the [GHOSTS GitHub repository](<https://github.com/cmu-sei/GHOSTS/blob/master/src/Ghosts.Client.Universal/Sample%20Timelines/BrowserChromeSharepoint.json>).
+
 ```json
 {
   "TimeLineHandlers": [

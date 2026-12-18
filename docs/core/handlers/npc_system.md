@@ -27,6 +27,8 @@ None.
 
 ## Example
 
+A sample timeline is also available in the [GHOSTS GitHub repository](<https://github.com/cmu-sei/GHOSTS/blob/master/src/Ghosts.Client.Universal/Sample%20Timelines/NpcSystem.json>).
+
 Pause the client every weekday evening and resume it every weekday morning. Cron times are in the client machine's local time zone.
 
 ```json

@@ -83,7 +83,7 @@ Placeholders in URLs, including URLs in JSON requests, are replaced each time th
 
 ## HandlerArgs
 
-All values are optional. Boolean switches must be the string `"true"`. A JSON `true` (no quotes) makes the browser fail to start (with `"Loop": true` it tries again every minute), and `"True"` or any other string is ignored.
+All values are optional. A boolean switch is on when set to `true` or `"true"` (any case); any other value leaves it off.
 
 ### Browser setup
 
@@ -110,7 +110,7 @@ All values are optional. Boolean switches must be the string `"true"`. A JSON `t
 | `stickiness-depth-min` | number | 1 | Fewest links to follow on a site you stay on. |
 | `stickiness-depth-max` | number | 10 | Most links to follow, exclusive: `10` means up to 9. Must be at least `stickiness-depth-min`. |
 | `visited-remember` | number | 5 | How many recently visited links are not chosen again. |
-| `browse-probability` | 0-100 | 100 | `randomalt` only: chance (%) that each chosen URL or link is actually visited. Values outside 0-100 become 100. |
+| `browse-probability` | 0-100 | 100 | `randomalt` only: chance (%) that each chosen URL or link is actually visited. 0 still visits about one chosen URL in 100, but no links. Values outside 0-100 become 100. |
 | `delay-jitter` | 0-50 | 0 | Varies `DelayAfter` by up to ± this percent. Other values become 0. It applies only once a `random`, `randomalt`, `outlook`, `blog`, `sharepoint` or `social` event has run. |
 | `actions-before-restart` | number | off | `random`, `randomalt`: once the browser has loaded more than this many pages, it is closed. With `"Loop": true` a new browser starts after a 2-second pause, opens `Initial`, runs the events again from the first one, and the count starts again from 0; with `"Loop": false` the handler stops. |
 | `url-replace` | array | none | Values for custom placeholders, for example `[{"team": ["red", "blue"]}, {"doc": ["plan", "memo"]}]` replaces `{team}` and `{doc}` in URLs with a random value from each list. |
@@ -123,6 +123,8 @@ All values are optional. Boolean switches must be the string `"true"`. A JSON `t
 `DelayBefore` and `DelayAfter` are in milliseconds. Each is a number or `{"random": true, "min": 1000, "max": 5000}`; a string becomes 0.
 
 ## Example
+
+Sample timelines are also available in the [GHOSTS GitHub repository](https://github.com/cmu-sei/GHOSTS/tree/master/src/Ghosts.Client.Universal/Sample%20Timelines).
 
 ```json
 {
@@ -179,7 +181,7 @@ All values are optional. Boolean switches must be the string `"true"`. A JSON `t
 
 ## Outlook Web Access
 
-The `outlook` command signs in to Exchange Outlook Web Access once, on its first event. Each later `outlook` event does one action, chosen at random: delete, create, read or reply. Nothing happens if `exchange-version` or the URL is missing or invalid, or, without `outlook-integrated-auth`, if the credential key or the credentials are missing or invalid.
+The `outlook` command signs in to Exchange Outlook Web Access once, on its first event. Each later `outlook` event does one action, chosen at random: delete, create, read or reply. Nothing happens if `exchange-version` is missing or unsupported, if the URL is missing, or, without `outlook-integrated-auth`, if the credential key is missing or the credentials cannot be read or lack a username, password or domain. An invalid URL, like a wrong password, only makes sign-in fail, which is retried every 5 minutes.
 
 | Key | Type | Default | Effect |
 |-----|------|---------|--------|
@@ -189,7 +191,7 @@ The `outlook` command signs in to Exchange Outlook Web Access once, on its first
 | `outlook-credentials` | object | none | Inline credentials. The entry must have `username`, `password` (base64) and `domain`. |
 | `outlook-credentials-file` | string | none | Path to a JSON file in the same format. `outlook-credentials` wins if both are set, but the file is read first: if it cannot be read or parsed, `outlook` stops for as long as the handler runs, so leave this key out when using `outlook-credentials` alone. |
 | `outlook-integrated-auth` | `"true"` | off | Signs in with Windows Integrated Authentication: GHOSTS opens the URL and waits up to a minute for the mailbox (if it does not appear, it tries again every 5 minutes, without end), and no credentials or credential key are needed. |
-| `outlook-delete-probability`, `outlook-create-probability`, `outlook-read-probability`, `outlook-reply-probability` | 0-100 | see effect | Chance (%) of each action. Set all four. If they add up to 0 or to more than 100, the defaults are used: delete 10, create 30, read 30, reply 30. |
+| `outlook-delete-probability`, `outlook-create-probability`, `outlook-read-probability`, `outlook-reply-probability` | 0-100 | none | Chance (%) of each action. Set all four: a key left out counts as 0, so with none set no action is ever chosen. If all four are set and add up to 0 or to more than 100, the defaults are used: delete 10, create 30, read 30, reply 30. |
 | `outlook-attachment-probability` | 0-100 | 0 | Chance (%) that a new email gets attachments. |
 | `outlook-min-attachments`, `outlook-max-attachments` | number | 0 | Number of attachments, picked from min to max-1. |
 | `outlook-max-attachments-size` | number | 10 | Total attachment size limit in MB. |
@@ -198,7 +200,7 @@ The `outlook` command signs in to Exchange Outlook Web Access once, on its first
 | `outlook-email-domain-addresses` | array of strings | none | Addresses used for `Random` recipients. |
 | `delay-jitter` | 0-50 | 0 | See above. |
 
-The `create` action reads the event's CommandArgs as an 8-item email: `From` (`CurrentUser`), `To`, `Cc`, `Bcc`, `Subject`, `Body`, `BodyType` (`PlainText`, `HTML` or `RTF`) and `Attachments`. `To`, `Cc`, `Bcc`, `Subject` and `Body` can be `Random`. Any other number of CommandArgs makes `create` fail, so set the URL and credential key in HandlerArgs.
+The `create` action reads the event's CommandArgs as an 8-item email: `From` (`CurrentUser`), `To`, `Cc`, `Bcc`, `Subject`, `Body`, `BodyType` (`PlainText`, `HTML` or `RTF`) and `Attachments`. `To`, `Cc`, `Bcc`, `Subject` and `Body` can be `Random`. Any other number of CommandArgs is an unexpected error: the browser is closed, and after a one-minute wait (with `"Loop": true`) a new browser starts and signs in again. So set the URL and credential key in HandlerArgs.
 
 If sign-in fails, it is retried every 5 minutes. After more than 10 failed actions, or any unexpected error, the browser restarts.
 

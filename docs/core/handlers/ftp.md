@@ -33,7 +33,7 @@ The actions work in the FTP login directory only:
 | Key | Type | Default | Effect |
 |---|---|---|---|
 | `CredentialsFile` | string (path) | none | JSON file with the credentials. |
-| `Credentials` | object | none | The same credentials inline. Wins over `CredentialsFile` when both are set. One of the two is required; without them the handler does nothing. |
+| `Credentials` | object | none | The same credentials inline. Wins over `CredentialsFile` when both are set. One of the two is required; without them an error is reported and nothing runs (with `Loop` true the handler checks again every minute). |
 | `upload-probability` | integer 0-100 | 40 | Chance (%) that a cycle uploads. |
 | `download-probability` | integer 0-100 | 40 | Chance (%) that a cycle downloads. |
 | `deletion-probability` | integer 0-100 | 20 | Chance (%) that a cycle deletes. |
@@ -56,6 +56,8 @@ Credentials format:
 The password must be Base64-encoded UTF-8 text (`cGFzc3dvcmQ=` is `password`). This is encoding, not encryption.
 
 ## Example
+
+A sample timeline is also available in the [GHOSTS GitHub repository](<https://github.com/cmu-sei/GHOSTS/blob/master/src/Ghosts.Client.Universal/Sample%20Timelines/Ftp.json>).
 
 ```json
 {

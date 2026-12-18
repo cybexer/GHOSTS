@@ -22,6 +22,8 @@ None.
 
 ## Example
 
+A sample timeline is also available in the [GHOSTS GitHub repository](<https://github.com/cmu-sei/GHOSTS/blob/master/src/Ghosts.Client.Universal/Sample%20Timelines/LightHandlers.json>). The example below uses a Windows folder; on Linux and macOS `%USERPROFILE%` is not set, and Notes explains where the file is written there.
+
 ```json
 {
   "TimeLineHandlers": [

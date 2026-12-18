@@ -33,6 +33,8 @@ The Command is not read; it is only copied into the activity report (`create` is
 
 ## Example
 
+A sample timeline is also available in the [GHOSTS GitHub repository](<https://github.com/cmu-sei/GHOSTS/blob/master/src/Ghosts.Client.Universal/Sample%20Timelines/PowerPoint.json>).
+
 ```json
 {
   "TimeLineHandlers": [
@@ -63,5 +65,5 @@ The Command is not read; it is only copied into the activity report (`create` is
 - DelayBefore and DelayAfter are in milliseconds: a number, or `{"random": true, "min": 1000, "max": 5000}`. A string counts as 0. DelayBefore is spent with PowerPoint already open.
 - Without `delay-jitter`, PowerPoint stays open (minimized) during DelayAfter, then quits; the next event starts 5 seconds later.
 - With `delay-jitter` above 0, PowerPoint quits right after saving and the handler then waits DelayAfter ± jitter.
-- If an event fails (for example PowerPoint is not installed or `[0]` is missing), the error is only written to the client log, not reported to the server, and the handler waits 1 minute before the next event.
+- If an event fails (for example PowerPoint is not installed or `[0]` is missing), the error is written to the client log and reported to the server as an error, and the handler waits 1 minute before the next event.
 - The client records every file it saves and deletes it once it is older than `OfficeDocsMaxAgeInHours` in `application.json` (default 72; `-1` keeps the files).
