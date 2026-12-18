@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../../assets/img/ghosts_new.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
     
       <link rel="stylesheet" href="../../../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
   
@@ -64,7 +64,7 @@
   
   
 
-<script id="__analytics">function __md_analytics(){function e(){dataLayer.push(arguments)}window.dataLayer=window.dataLayer||[],e("js",new Date),e("config","G-QXR9QHNERH"),document.addEventListener("DOMContentLoaded",(function(){document.forms.search&&document.forms.search.query.addEventListener("blur",(function(){this.value&&e("event","search",{search_term:this.value})}));document$.subscribe((function(){var t=document.forms.feedback;if(void 0!==t)for(var a of t.querySelectorAll("[type=submit]"))a.addEventListener("click",(function(a){a.preventDefault();var n=document.location.pathname,d=this.getAttribute("data-md-value");e("event","feedback",{page:n,data:d}),t.firstElementChild.disabled=!0;var r=t.querySelector(".md-feedback__note [data-md-value='"+d+"']");r&&(r.hidden=!1)})),t.hidden=!1})),location$.subscribe((function(t){e("config","G-QXR9QHNERH",{page_path:t.pathname})}))}));var t=document.createElement("script");t.async=!0,t.src="https://www.googletagmanager.com/gtag/js?id=G-QXR9QHNERH",document.getElementById("__analytics").insertAdjacentElement("afterEnd",t)}</script>
+<script id="__analytics">function __md_analytics(){function e(){dataLayer.push(arguments)}window.dataLayer=window.dataLayer||[],e("js",new Date),e("config","G-QXR9QHNERH"),document.addEventListener("DOMContentLoaded",function(){document.forms.search&&document.forms.search.query.addEventListener("blur",function(){this.value&&e("event","search",{search_term:this.value})});document$.subscribe(function(){var t=document.forms.feedback;if(void 0!==t)for(var a of t.querySelectorAll("[type=submit]"))a.addEventListener("click",function(a){a.preventDefault();var n=document.location.pathname,d=this.getAttribute("data-md-value");e("event","feedback",{page:n,data:d}),t.firstElementChild.disabled=!0;var r=t.querySelector(".md-feedback__note [data-md-value='"+d+"']");r&&(r.hidden=!1)}),t.hidden=!1}),location$.subscribe(function(t){e("config","G-QXR9QHNERH",{page_path:t.pathname})})});var t=document.createElement("script");t.async=!0,t.src="https://www.googletagmanager.com/gtag/js?id=G-QXR9QHNERH",document.getElementById("__analytics").insertAdjacentElement("afterEnd",t)}</script>
   
     <script>"undefined"!=typeof __md_analytics&&__md_analytics()</script>
   
@@ -2680,7 +2680,7 @@
 <td><code>Credentials</code></td>
 <td>object</td>
 <td>none</td>
-<td>The same credentials inline. Wins over <code>CredentialsFile</code> when both are set. One of the two is required; without them an error is reported and nothing runs (with <code>Loop</code> true the handler checks again every second).</td>
+<td>The same credentials inline. Wins over <code>CredentialsFile</code> when both are set. One of the two is required; without them an error is reported and nothing runs (with <code>Loop</code> true the handler checks again every minute).</td>
 </tr>
 <tr>
 <td><code>execution-time</code></td>
@@ -2692,19 +2692,19 @@
 <td><code>mouse-sleep-time</code></td>
 <td>integer (ms)</td>
 <td>10000</td>
-<td>Interval between mouse moves (Windows) or between session checks (Linux). The session lasts until the sum of intervals reaches <code>execution-time</code>. Negative values become 10000.</td>
+<td>Interval between mouse moves (Windows) or between session checks (Linux). The session lasts until the sum of intervals reaches <code>execution-time</code>. Negative values become 10000; 0 counts as 1000.</td>
 </tr>
 <tr>
 <td><code>execution-probability</code></td>
 <td>integer 0-100</td>
 <td>100</td>
-<td>Chance that a cycle opens a session; a skipped cycle just waits <code>DelayAfter</code> once. Out-of-range values become 100.</td>
+<td>Chance that a cycle opens a session; a skipped cycle just waits <code>DelayAfter</code> once. 0 still opens about one session in 100. Out-of-range values become 100.</td>
 </tr>
 <tr>
 <td><code>delay-jitter</code></td>
 <td>integer 0-50</td>
 <td>0</td>
-<td>Varies <code>DelayAfter</code> randomly by up to ± this percentage; on Linux also <code>mouse-sleep-time</code>. Other values become 0.</td>
+<td>Varies <code>DelayAfter</code> and <code>mouse-sleep-time</code> randomly by up to ± this percentage. Other values become 0.</td>
 </tr>
 <tr>
 <td><code>custom-login</code></td>
@@ -2724,6 +2724,7 @@
 </code></pre></div>
 <p>The password must be Base64-encoded UTF-8 text (<code>cGFzc3dvcmQ=</code> is <code>password</code>). This is encoding, not encryption. <code>domain</code> is optional.</p>
 <h2 id="example">Example<a class="headerlink" href="#example" title="Permanent link">&para;</a></h2>
+<p>A sample timeline is also available in the <a href="https://github.com/cmu-sei/GHOSTS/blob/master/src/Ghosts.Client.Universal/Sample%20Timelines/Rdp.json">GHOSTS GitHub repository</a>.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">"TimeLineHandlers"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
 <span class="w">    </span><span class="p">{</span>
@@ -2763,7 +2764,6 @@
 <h2 id="notes">Notes<a class="headerlink" href="#notes" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>DelayBefore</code> and <code>DelayAfter</code> are milliseconds: a number, or <code>{"random": true, "min": ..., "max": ...}</code>. A string such as <code>"5000"</code> counts as 0.</li>
-<li>On Windows, keep <code>mouse-sleep-time</code> above 0: with 0 the session never ends. <code>delay-jitter</code> does not vary the mouse interval on Windows.</li>
 <li>On Windows the client reports every mouse move (handler name <code>RDP</code>); on Linux it reports once per completed session.</li>
 <li>On Linux the password is passed on the command line, so other local users can see it in the process list.</li>
 </ul>

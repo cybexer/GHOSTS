@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../../assets/img/ghosts_new.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
     
       <link rel="stylesheet" href="../../../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
   
@@ -64,7 +64,7 @@
   
   
 
-<script id="__analytics">function __md_analytics(){function e(){dataLayer.push(arguments)}window.dataLayer=window.dataLayer||[],e("js",new Date),e("config","G-QXR9QHNERH"),document.addEventListener("DOMContentLoaded",(function(){document.forms.search&&document.forms.search.query.addEventListener("blur",(function(){this.value&&e("event","search",{search_term:this.value})}));document$.subscribe((function(){var t=document.forms.feedback;if(void 0!==t)for(var a of t.querySelectorAll("[type=submit]"))a.addEventListener("click",(function(a){a.preventDefault();var n=document.location.pathname,d=this.getAttribute("data-md-value");e("event","feedback",{page:n,data:d}),t.firstElementChild.disabled=!0;var r=t.querySelector(".md-feedback__note [data-md-value='"+d+"']");r&&(r.hidden=!1)})),t.hidden=!1})),location$.subscribe((function(t){e("config","G-QXR9QHNERH",{page_path:t.pathname})}))}));var t=document.createElement("script");t.async=!0,t.src="https://www.googletagmanager.com/gtag/js?id=G-QXR9QHNERH",document.getElementById("__analytics").insertAdjacentElement("afterEnd",t)}</script>
+<script id="__analytics">function __md_analytics(){function e(){dataLayer.push(arguments)}window.dataLayer=window.dataLayer||[],e("js",new Date),e("config","G-QXR9QHNERH"),document.addEventListener("DOMContentLoaded",function(){document.forms.search&&document.forms.search.query.addEventListener("blur",function(){this.value&&e("event","search",{search_term:this.value})});document$.subscribe(function(){var t=document.forms.feedback;if(void 0!==t)for(var a of t.querySelectorAll("[type=submit]"))a.addEventListener("click",function(a){a.preventDefault();var n=document.location.pathname,d=this.getAttribute("data-md-value");e("event","feedback",{page:n,data:d}),t.firstElementChild.disabled=!0;var r=t.querySelector(".md-feedback__note [data-md-value='"+d+"']");r&&(r.hidden=!1)}),t.hidden=!1}),location$.subscribe(function(t){e("config","G-QXR9QHNERH",{page_path:t.pathname})})});var t=document.createElement("script");t.async=!0,t.src="https://www.googletagmanager.com/gtag/js?id=G-QXR9QHNERH",document.getElementById("__analytics").insertAdjacentElement("afterEnd",t)}</script>
   
     <script>"undefined"!=typeof __md_analytics&&__md_analytics()</script>
   
@@ -2793,13 +2793,13 @@
 <td><code>download-probability</code></td>
 <td>int 0–100</td>
 <td><code>0</code></td>
-<td>On <code>read</code>, chance for each saved attachment to be started.</td>
+<td>On <code>read</code>, chance for each saved attachment to be opened with the program Windows associates with its type (an executable runs). Reported as <code>execute-attachment</code>.</td>
 </tr>
 <tr>
 <td><code>click-probability</code></td>
 <td>int 0–100</td>
 <td><code>0</code></td>
-<td>On <code>read</code>, chance to open a random link from an HTML email (links on the deny list are skipped).</td>
+<td>On <code>read</code>, chance to open a random link from an HTML email in the default browser (links on the deny list are skipped). Reported as <code>click-link</code>; a link that cannot be opened is only logged.</td>
 </tr>
 <tr>
 <td><code>domain-addresses</code></td>
@@ -2814,12 +2814,6 @@
 <td>Varies DelayBefore and DelayAfter by ± this percentage (0–50; other values mean 0).</td>
 </tr>
 <tr>
-<td><code>smtp-host</code>, <code>imap-host</code>, <code>username</code>, <code>password</code></td>
-<td>string</td>
-<td>none</td>
-<td>Currently have no effect: mail goes through the Outlook profile.</td>
-</tr>
-<tr>
 <td><code>initial-outlook-delay</code></td>
 <td>int (ms)</td>
 <td><code>180000</code></td>
@@ -2829,6 +2823,7 @@
 </table>
 <p>A probability outside 0–100 or not a number counts as 0. If <code>create</code>, <code>reply</code>, <code>read</code> and <code>delete</code> add up to more than 100, or to 0, they are all replaced by create 40, reply 25, read 25, delete 10.</p>
 <h2 id="example">Example<a class="headerlink" href="#example" title="Permanent link">&para;</a></h2>
+<p>A sample timeline is also available in the <a href="https://github.com/cmu-sei/GHOSTS/blob/master/src/Ghosts.Client.Universal/Sample%20Timelines/Outlookv2.json">GHOSTS GitHub repository</a>.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">"TimeLineHandlers"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
 <span class="w">    </span><span class="p">{</span>
@@ -2872,8 +2867,6 @@
 <li><code>reply</code> never answers senders whose address contains any of the comma-separated values in <code>EmailNoReply</code> (default <code>outlook</code>). After more than 10 failed replies, the reply probability is moved to create.</li>
 <li>Other <code>Email</code> settings in <code>application.json</code> that apply here: <code>SetAccountFromLocal</code> (send with Outlook's first account), <code>SaveToOutbox</code>, and <code>SetForcedSendReceive</code> (send/receive, then wait 3 seconds, after each <code>create</code> and <code>reply</code>).</li>
 <li>A failed action is only logged, and every action is reported with its name whether it worked or not. An action that throws (for example CommandArgs without 8 entries) adds a 10-second wait. With <code>Loop</code> true, once more than 20 actions in a row have failed (checked after each pass through the events), the handler kills Outlook, waits 10 seconds and starts it again.</li>
-<li><code>download-probability</code> starts the file without the Windows shell, so only executable attachments actually run; documents fail with a logged error and are not reported.</li>
-<li><code>click-probability</code> currently opens nothing: the link is opened without the Windows shell, which fails silently, yet a <code>click-link</code> is still reported.</li>
 </ul>
 
 

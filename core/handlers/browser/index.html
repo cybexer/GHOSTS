@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../../assets/img/ghosts_new.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
     
       <link rel="stylesheet" href="../../../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
   
@@ -64,7 +64,7 @@
   
   
 
-<script id="__analytics">function __md_analytics(){function e(){dataLayer.push(arguments)}window.dataLayer=window.dataLayer||[],e("js",new Date),e("config","G-QXR9QHNERH"),document.addEventListener("DOMContentLoaded",(function(){document.forms.search&&document.forms.search.query.addEventListener("blur",(function(){this.value&&e("event","search",{search_term:this.value})}));document$.subscribe((function(){var t=document.forms.feedback;if(void 0!==t)for(var a of t.querySelectorAll("[type=submit]"))a.addEventListener("click",(function(a){a.preventDefault();var n=document.location.pathname,d=this.getAttribute("data-md-value");e("event","feedback",{page:n,data:d}),t.firstElementChild.disabled=!0;var r=t.querySelector(".md-feedback__note [data-md-value='"+d+"']");r&&(r.hidden=!1)})),t.hidden=!1})),location$.subscribe((function(t){e("config","G-QXR9QHNERH",{page_path:t.pathname})}))}));var t=document.createElement("script");t.async=!0,t.src="https://www.googletagmanager.com/gtag/js?id=G-QXR9QHNERH",document.getElementById("__analytics").insertAdjacentElement("afterEnd",t)}</script>
+<script id="__analytics">function __md_analytics(){function e(){dataLayer.push(arguments)}window.dataLayer=window.dataLayer||[],e("js",new Date),e("config","G-QXR9QHNERH"),document.addEventListener("DOMContentLoaded",function(){document.forms.search&&document.forms.search.query.addEventListener("blur",function(){this.value&&e("event","search",{search_term:this.value})});document$.subscribe(function(){var t=document.forms.feedback;if(void 0!==t)for(var a of t.querySelectorAll("[type=submit]"))a.addEventListener("click",function(a){a.preventDefault();var n=document.location.pathname,d=this.getAttribute("data-md-value");e("event","feedback",{page:n,data:d}),t.firstElementChild.disabled=!0;var r=t.querySelector(".md-feedback__note [data-md-value='"+d+"']");r&&(r.hidden=!1)}),t.hidden=!1}),location$.subscribe(function(t){e("config","G-QXR9QHNERH",{page_path:t.pathname})})});var t=document.createElement("script");t.async=!0,t.src="https://www.googletagmanager.com/gtag/js?id=G-QXR9QHNERH",document.getElementById("__analytics").insertAdjacentElement("afterEnd",t)}</script>
   
     <script>"undefined"!=typeof __md_analytics&&__md_analytics()</script>
   
@@ -2897,7 +2897,7 @@
 </tbody>
 </table>
 <h2 id="handlerargs">HandlerArgs<a class="headerlink" href="#handlerargs" title="Permanent link">&para;</a></h2>
-<p>All values are optional. Boolean switches must be the string <code>"true"</code>. A JSON <code>true</code> (no quotes) makes the browser fail to start (with <code>"Loop": true</code> it tries again every minute), and <code>"True"</code> or any other string is ignored.</p>
+<p>All values are optional. A boolean switch is on when set to <code>true</code> or <code>"true"</code> (any case); any other value leaves it off.</p>
 <h3 id="browser-setup">Browser setup<a class="headerlink" href="#browser-setup" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -3022,7 +3022,7 @@
 <td><code>browse-probability</code></td>
 <td>0-100</td>
 <td>100</td>
-<td><code>randomalt</code> only: chance (%) that each chosen URL or link is actually visited. Values outside 0-100 become 100.</td>
+<td><code>randomalt</code> only: chance (%) that each chosen URL or link is actually visited. 0 still visits about one chosen URL in 100, but no links. Values outside 0-100 become 100.</td>
 </tr>
 <tr>
 <td><code>delay-jitter</code></td>
@@ -3065,6 +3065,7 @@
 <h2 id="delays">Delays<a class="headerlink" href="#delays" title="Permanent link">&para;</a></h2>
 <p><code>DelayBefore</code> and <code>DelayAfter</code> are in milliseconds. Each is a number or <code>{"random": true, "min": 1000, "max": 5000}</code>; a string becomes 0.</p>
 <h2 id="example">Example<a class="headerlink" href="#example" title="Permanent link">&para;</a></h2>
+<p>Sample timelines are also available in the <a href="https://github.com/cmu-sei/GHOSTS/tree/master/src/Ghosts.Client.Universal/Sample%20Timelines">GHOSTS GitHub repository</a>.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">"TimeLineHandlers"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
 <span class="w">    </span><span class="p">{</span>
@@ -3117,7 +3118,7 @@
 <li>Downloads are saved to <code>Downloads</code> in the user's home folder without a prompt.</li>
 </ul>
 <h2 id="outlook-web-access">Outlook Web Access<a class="headerlink" href="#outlook-web-access" title="Permanent link">&para;</a></h2>
-<p>The <code>outlook</code> command signs in to Exchange Outlook Web Access once, on its first event. Each later <code>outlook</code> event does one action, chosen at random: delete, create, read or reply. Nothing happens if <code>exchange-version</code> or the URL is missing or invalid, or, without <code>outlook-integrated-auth</code>, if the credential key or the credentials are missing or invalid.</p>
+<p>The <code>outlook</code> command signs in to Exchange Outlook Web Access once, on its first event. Each later <code>outlook</code> event does one action, chosen at random: delete, create, read or reply. Nothing happens if <code>exchange-version</code> is missing or unsupported, if the URL is missing, or, without <code>outlook-integrated-auth</code>, if the credential key is missing or the credentials cannot be read or lack a username, password or domain. An invalid URL, like a wrong password, only makes sign-in fail, which is retried every 5 minutes.</p>
 <table>
 <thead>
 <tr>
@@ -3167,8 +3168,8 @@
 <tr>
 <td><code>outlook-delete-probability</code>, <code>outlook-create-probability</code>, <code>outlook-read-probability</code>, <code>outlook-reply-probability</code></td>
 <td>0-100</td>
-<td>see effect</td>
-<td>Chance (%) of each action. Set all four. If they add up to 0 or to more than 100, the defaults are used: delete 10, create 30, read 30, reply 30.</td>
+<td>none</td>
+<td>Chance (%) of each action. Set all four: a key left out counts as 0, so with none set no action is ever chosen. If all four are set and add up to 0 or to more than 100, the defaults are used: delete 10, create 30, read 30, reply 30.</td>
 </tr>
 <tr>
 <td><code>outlook-attachment-probability</code></td>
@@ -3214,7 +3215,7 @@
 </tr>
 </tbody>
 </table>
-<p>The <code>create</code> action reads the event's CommandArgs as an 8-item email: <code>From</code> (<code>CurrentUser</code>), <code>To</code>, <code>Cc</code>, <code>Bcc</code>, <code>Subject</code>, <code>Body</code>, <code>BodyType</code> (<code>PlainText</code>, <code>HTML</code> or <code>RTF</code>) and <code>Attachments</code>. <code>To</code>, <code>Cc</code>, <code>Bcc</code>, <code>Subject</code> and <code>Body</code> can be <code>Random</code>. Any other number of CommandArgs makes <code>create</code> fail, so set the URL and credential key in HandlerArgs.</p>
+<p>The <code>create</code> action reads the event's CommandArgs as an 8-item email: <code>From</code> (<code>CurrentUser</code>), <code>To</code>, <code>Cc</code>, <code>Bcc</code>, <code>Subject</code>, <code>Body</code>, <code>BodyType</code> (<code>PlainText</code>, <code>HTML</code> or <code>RTF</code>) and <code>Attachments</code>. <code>To</code>, <code>Cc</code>, <code>Bcc</code>, <code>Subject</code> and <code>Body</code> can be <code>Random</code>. Any other number of CommandArgs is an unexpected error: the browser is closed, and after a one-minute wait (with <code>"Loop": true</code>) a new browser starts and signs in again. So set the URL and credential key in HandlerArgs.</p>
 <p>If sign-in fails, it is retried every 5 minutes. After more than 10 failed actions, or any unexpected error, the browser restarts.</p>
 <p>Credentials format:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">"Version"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1"</span><span class="p">,</span><span class="w"> </span><span class="nt">"Data"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"mailuser"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"username"</span><span class="p">:</span><span class="w"> </span><span class="s2">"jdoe"</span><span class="p">,</span><span class="w"> </span><span class="nt">"password"</span><span class="p">:</span><span class="w"> </span><span class="s2">"cGFzc3dvcmQ="</span><span class="p">,</span><span class="w"> </span><span class="nt">"domain"</span><span class="p">:</span><span class="w"> </span><span class="s2">"EXAMPLE"</span><span class="p">}}}</span>

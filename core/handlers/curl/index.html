@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../../assets/img/ghosts_new.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
     
       <link rel="stylesheet" href="../../../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
   
@@ -64,7 +64,7 @@
   
   
 
-<script id="__analytics">function __md_analytics(){function e(){dataLayer.push(arguments)}window.dataLayer=window.dataLayer||[],e("js",new Date),e("config","G-QXR9QHNERH"),document.addEventListener("DOMContentLoaded",(function(){document.forms.search&&document.forms.search.query.addEventListener("blur",(function(){this.value&&e("event","search",{search_term:this.value})}));document$.subscribe((function(){var t=document.forms.feedback;if(void 0!==t)for(var a of t.querySelectorAll("[type=submit]"))a.addEventListener("click",(function(a){a.preventDefault();var n=document.location.pathname,d=this.getAttribute("data-md-value");e("event","feedback",{page:n,data:d}),t.firstElementChild.disabled=!0;var r=t.querySelector(".md-feedback__note [data-md-value='"+d+"']");r&&(r.hidden=!1)})),t.hidden=!1})),location$.subscribe((function(t){e("config","G-QXR9QHNERH",{page_path:t.pathname})}))}));var t=document.createElement("script");t.async=!0,t.src="https://www.googletagmanager.com/gtag/js?id=G-QXR9QHNERH",document.getElementById("__analytics").insertAdjacentElement("afterEnd",t)}</script>
+<script id="__analytics">function __md_analytics(){function e(){dataLayer.push(arguments)}window.dataLayer=window.dataLayer||[],e("js",new Date),e("config","G-QXR9QHNERH"),document.addEventListener("DOMContentLoaded",function(){document.forms.search&&document.forms.search.query.addEventListener("blur",function(){this.value&&e("event","search",{search_term:this.value})});document$.subscribe(function(){var t=document.forms.feedback;if(void 0!==t)for(var a of t.querySelectorAll("[type=submit]"))a.addEventListener("click",function(a){a.preventDefault();var n=document.location.pathname,d=this.getAttribute("data-md-value");e("event","feedback",{page:n,data:d}),t.firstElementChild.disabled=!0;var r=t.querySelector(".md-feedback__note [data-md-value='"+d+"']");r&&(r.hidden=!1)}),t.hidden=!1}),location$.subscribe(function(t){e("config","G-QXR9QHNERH",{page_path:t.pathname})})});var t=document.createElement("script");t.async=!0,t.src="https://www.googletagmanager.com/gtag/js?id=G-QXR9QHNERH",document.getElementById("__analytics").insertAdjacentElement("afterEnd",t)}</script>
   
     <script>"undefined"!=typeof __md_analytics&&__md_analytics()</script>
   
@@ -2631,10 +2631,10 @@
 <p>The Command is not a keyword: it is run as a curl request too. Each event:</p>
 <ol>
 <li>Waits <code>DelayBefore</code>.</li>
-<li>Runs <code>curl &lt;Command&gt;</code>, then <code>curl &lt;CommandArg&gt;</code> for each non-empty CommandArg, in order.</li>
+<li>Runs <code>curl &lt;Command&gt;</code>, then <code>curl &lt;CommandArg&gt;</code> for each non-empty CommandArg, in order. After each request it may follow links from the fetched page (see <code>stickiness</code>).</li>
 <li>Waits <code>DelayAfter</code>.</li>
 </ol>
-<p>Each run is reported to the server with the full curl arguments and output. The reported output accumulates: each report also contains the output of every earlier request in that handler.</p>
+<p>Each request, including each followed link, is reported to the server with the full curl arguments and that request's output.</p>
 <h2 id="commandargs">CommandArgs<a class="headerlink" href="#commandargs" title="Permanent link">&para;</a></h2>
 <p>Each CommandArg (and the Command) is the argument string passed to <code>curl</code>: usually just a URL, but any curl options can be added, for example <code>"-s -L https://www.example.com/"</code>. No shell is involved, so pipes, redirection and shell variables do not work.</p>
 <p>The client adds <code>-A "&lt;user agent&gt;"</code> unless the string already contains <code>--user-agent</code> or <code>-A</code>. The user agent is picked at random from the files in the client's <code>config/user-agents/</code> folder when the handler starts, and is used for every request after that.</p>
@@ -2654,19 +2654,19 @@
 <td><code>stickiness</code></td>
 <td>integer 0-100</td>
 <td>0</td>
-<td>Meant as the percent chance of following links on the same site after a request. Currently has no effect: no link is ever followed.</td>
+<td>Percent chance, after a request, of following links from the fetched page. Only a request that is a bare URL (no curl options) can lead to links. Each next link is picked from the page just fetched, preferring links on the same site; with no links the following stops.</td>
 </tr>
 <tr>
 <td><code>stickiness-depth-min</code></td>
 <td>integer</td>
 <td>1</td>
-<td>Meant as the fewest links to follow. Currently has no effect.</td>
+<td>Fewest links to follow.</td>
 </tr>
 <tr>
 <td><code>stickiness-depth-max</code></td>
 <td>integer</td>
 <td>10</td>
-<td>Meant as the most links to follow. Currently has no effect.</td>
+<td>Most links to follow, exclusive: <code>10</code> means up to 9. Less than <code>stickiness-depth-min</code> is raised to it.</td>
 </tr>
 </tbody>
 </table>
@@ -2697,6 +2697,7 @@
 <h2 id="notes">Notes<a class="headerlink" href="#notes" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>DelayBefore</code> and <code>DelayAfter</code> are milliseconds: a number, or <code>{"random": true, "min": ..., "max": ...}</code>. A string such as <code>"5000"</code> counts as 0. <code>delay-jitter</code> is not supported.</li>
+<li>Between followed links the handler waits the DelayAfter of the last event that finished (500 ms until one has).</li>
 <li>Each request waits for curl to finish. Add <code>--max-time &lt;seconds&gt;</code> to a request that may hang.</li>
 <li>curl's standard output is captured and reported; its standard error (including <code>-v</code> output and errors) is not.</li>
 </ul>
