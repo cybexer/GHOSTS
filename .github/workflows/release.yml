@@ -53,8 +53,6 @@ jobs:
             src/Ghosts.Animator \
             src/Ghosts.Frontend \
             docs/core/handlers \
-            schemas/scenario-document/v1 \
-            schemas/scenario-document/corpus \
             configuration/grafana \
             | tar -xf - -C "$RUNNER_TEMP/server-bundle"
           appsettings="$RUNNER_TEMP/server-bundle/ghosts-server-${{ github.ref_name }}/src/Ghosts.Api/appsettings.json"
