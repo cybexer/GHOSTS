@@ -44,6 +44,27 @@ namespace Ghosts.Api.Infrastructure.Data
             // Ensure the rows a scenario document maps onto have extras columns (what no column holds)
             await EnsureScenarioExtrasColumns(context, logger);
 
+            // Ensure the map_features table exists (EnsureCreated is a no-op for existing DBs)
+            await EnsureMapFeaturesTableExists(context, logger);
+
+            // Ensure the scenario_documents table exists (EnsureCreated is a no-op for existing DBs)
+            await EnsureScenarioDocumentsTableExists(context, logger);
+
+            // Ensure the saved_timelines table exists (EnsureCreated is a no-op for existing DBs)
+            await EnsureSavedTimelinesTableExists(context, logger);
+
+            // Ensure the users table exists, for Local mode's sign-in (EnsureCreated is a no-op for existing DBs)
+            await EnsureUsersTableExists(context, logger);
+
+            // Ensure the scenariomemberships table exists (EnsureCreated is a no-op for existing DBs)
+            await EnsureScenarioMembershipsTableExists(context, logger);
+
+            // Ensure the Chronicle link's columns and cursors table exist (EnsureCreated is a no-op for existing DBs)
+            await EnsureChronicleLinkSchema(context, logger);
+
+            // Ensure the history_errors table exists (EnsureCreated is a no-op for existing DBs)
+            await EnsureHistoryErrorsTableExists(context, logger);
+
             // Import MITRE ATT&CK data if not already loaded
             await ImportMitreAttackData(context, logger, serviceProvider);
 
@@ -63,30 +84,9 @@ namespace Ghosts.Api.Infrastructure.Data
             // Give any NPC that has no avatar one
             await EnsureNpcPhotos(context, logger);
 
-            // Ensure the map_features table exists (EnsureCreated is a no-op for existing DBs)
-            await EnsureMapFeaturesTableExists(context, logger);
-
             // Seed map features independently (has its own guard)
             if (seedDemoData)
                 await SeedMapFeatures(context, logger);
-
-            // Ensure the scenario_documents table exists (EnsureCreated is a no-op for existing DBs)
-            await EnsureScenarioDocumentsTableExists(context, logger);
-
-            // Ensure the saved_timelines table exists (EnsureCreated is a no-op for existing DBs)
-            await EnsureSavedTimelinesTableExists(context, logger);
-
-            // Ensure the users table exists, for Local mode's sign-in (EnsureCreated is a no-op for existing DBs)
-            await EnsureUsersTableExists(context, logger);
-
-            // Ensure the scenariomemberships table exists (EnsureCreated is a no-op for existing DBs)
-            await EnsureScenarioMembershipsTableExists(context, logger);
-
-            // Ensure the Chronicle link's columns and cursors table exist (EnsureCreated is a no-op for existing DBs)
-            await EnsureChronicleLinkSchema(context, logger);
-
-            // Ensure the history_errors table exists (EnsureCreated is a no-op for existing DBs)
-            await EnsureHistoryErrorsTableExists(context, logger);
         }
 
         /// <summary>
