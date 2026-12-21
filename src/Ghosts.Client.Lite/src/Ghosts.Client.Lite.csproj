@@ -13,10 +13,10 @@
         <Description>GHOSTS NPC Orchestration Platform - please email ddupdyke[at]sei.cmu.edu with bugs/requests/other</Description>
         <Copyright>Carnegie Mellon University 2017</Copyright>
 
-        <Version>9.4.2</Version>
-        <AssemblyVersion>9.4.2</AssemblyVersion>
-        <ReleaseVersion>9.4.2</ReleaseVersion>
-        <FileVersion>9.4.2</FileVersion>
+        <Version>9.4.3</Version>
+        <AssemblyVersion>9.4.3</AssemblyVersion>
+        <ReleaseVersion>9.4.3</ReleaseVersion>
+        <FileVersion>9.4.3</FileVersion>
 
     </PropertyGroup>
 
